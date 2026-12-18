@@ -1,6 +1,6 @@
 /* WEINAND Begehung – Offline-Speicher für das Programm (keine Kundendaten).
    Mit Internet: immer die neueste Version laden. Ohne Internet: gespeicherte Version nutzen. */
-const CACHE = 'weinand-begehung-v1';
+const CACHE = 'weinand-begehung-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
