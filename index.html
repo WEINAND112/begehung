@@ -137,7 +137,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <div id="toast"></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
-<input type="file" id="impIn" accept=".json,application/json" hidden>
+<input type="file" id="impIn" hidden>
 <script>
 "use strict";
 const APPVER = '2.1';
@@ -516,6 +516,7 @@ function vPruef(){
     });
     h += `</div>`;
   });
+  if(!locked() && done<total) h += `<button class="btn big" data-a="restIO">✓ Alle ${total-done} noch offenen Punkte auf „i. O.“ setzen</button>`;
   h += `<button class="btn main big" data-a="tab" data-t="maengel">Weiter: Mängel →</button>`;
   return h;
 }
@@ -950,11 +951,26 @@ async function exportCur(reason){
   if(view==='edit') render(true);
 }
 const validShape = b=>!!(b && typeof b.id==='string' && Array.isArray(b.maengel) && b.checks && typeof b.checks==='object');
+/* eigenes Passwort-Fenster (zuverlässiger als die Browser-Abfrage auf Tablets) */
+function pwDialog(title, text, twice){
+  return new Promise(res=>{
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px';
+    d.innerHTML=`<div class="card" style="max-width:440px;width:100%;margin:0"><h2>${title}</h2><p class="muted">${text}</p>
+      <input type="password" id="pw1" placeholder="Passwort" autocomplete="new-password" style="margin-bottom:8px">
+      ${twice?'<input type="password" id="pw2" placeholder="Passwort wiederholen" autocomplete="new-password" style="margin-bottom:8px">':''}
+      <div id="pwErr" style="color:#C1272D;font-weight:700;min-height:22px"></div>
+      <div class="btns"><button class="btn main" id="pwOk" style="flex:1">OK</button>${twice?'<button class="btn" id="pwNo" style="flex:1">Ohne Passwort</button>':''}<button class="btn warn" id="pwCancel" style="flex:1">Abbrechen</button></div></div>`;
+    document.body.appendChild(d); setTimeout(()=>d.querySelector('#pw1').focus(),50);
+    const done=v=>{ d.remove(); res(v); };
+    d.querySelector('#pwOk').onclick=()=>{ const a=d.querySelector('#pw1').value; if(twice){ if(!a){ d.querySelector('#pwErr').textContent='Bitte Passwort eingeben oder „Ohne Passwort“.'; return; } if(a!==d.querySelector('#pw2').value){ d.querySelector('#pwErr').textContent='Die Passwörter stimmen nicht überein.'; return; } } done(a); };
+    if(twice) d.querySelector('#pwNo').onclick=()=>done('');
+    d.querySelector('#pwCancel').onclick=()=>done(null);
+  });
+}
 async function askPw(){
   if(!(window.crypto && crypto.subtle)) return '';
-  const pw = prompt('Passwort für die Sicherung (empfohlen, schützt Kundendaten).\nLeer lassen = ohne Passwort.\n\nACHTUNG: Ohne Passwort kann die Datei nicht mehr geöffnet werden – gut merken!','') || '';
-  if(pw){ const pw2 = prompt('Passwort bitte wiederholen:',''); if(pw2!==pw){ alert('Die Passwörter stimmen nicht überein. Sicherung abgebrochen.'); return null; } }
-  return pw;
+  return pwDialog('Sicherung mit Passwort?','Empfohlen – schützt die Kundendaten. <b>Passwort gut merken:</b> ohne Passwort lässt sich die Datei nicht mehr öffnen.', true);
 }
 async function exportAll(){
   await flushSave();
@@ -992,7 +1008,7 @@ async function importFile(file){
     let o = JSON.parse(await file.text());
     if(o.app!=='weinand-begehung') throw new Error('Das ist keine Begehungs-Sicherung.');
     if(o.enc){
-      const pw = prompt('Diese Sicherung ist verschlüsselt. Passwort eingeben:','');
+      const pw = await pwDialog('Passwort eingeben','Diese Sicherung ist mit einem Passwort geschützt.', false);
       if(!pw) return;
       try{ o = JSON.parse(await decryptStr(o,pw)); }catch(e){ throw new Error('Falsches Passwort oder beschädigte Datei.'); }
     }
@@ -1096,6 +1112,11 @@ document.addEventListener('click', async e=>{
     case 'mail': mailMangel(); break;
     case 'mailK': mailKunde(); break;
     case 'tb': applyTB(i, b.dataset.v); break;
+    case 'restIO': {
+      const offen=[]; allChecks(cur).forEach(g=>g[1].forEach(p=>{ if(!(cur.checks[p[2]]||{}).s) offen.push(p[2]); }));
+      if(!offen.length || !confirm(offen.length+' noch nicht bewertete Punkte auf „i. O.“ setzen?\n\nNur machen, wenn du diese Punkte wirklich geprüft hast.')) break;
+      markChange(); offen.forEach(k=>{ cur.checks[k]=cur.checks[k]||{}; cur.checks[k].s='io'; });
+      logIt(offen.length+' Prüfpunkte gesammelt auf „i. O.“ gesetzt'); await flushSave(); render(true); break; }
     case 'exportAll': exportAll(); break;
     case 'openM': { await openB(b.dataset.id); tab='maengel'; render(); setTimeout(()=>{ const el=document.getElementById('m'+i); if(el) el.scrollIntoView({block:'start'}); },60); break; }
     case 'chip': { const m=cur.maengel[i]; m[b.dataset.f] = m[b.dataset.f]===b.dataset.v ? '' : b.dataset.v; scheduleSave(); render(true); break; }
