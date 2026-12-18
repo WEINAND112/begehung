@@ -159,7 +159,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.4.1';
+const APPVER = '2.4.2';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -517,7 +517,7 @@ async function kundeNeueBegehung(name, kdnr){
   if(prev && !f){ await newFromKunde(prev.id); return; }
   cur=newBegehung(); fotoCache={};
   if(f){ cur.kdnr=kdnr; applyKunde(kdnr,true); } else cur.kunde=nm;
-  if(prev){ ['raeume','extraChecks','durch'].forEach(k=>{ if(prev[k]) cur[k]=prev[k]; }); }
+  if(prev){ ['raeume','extraChecks','durch'].forEach(k=>{ if(prev[k]) cur[k]=prev[k]; }); await uebernehmeAnlagen(prev, cur); }
   await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
 }
 /* Eine Begehung ist „ersetzt“, wenn es eine neuere Version oder eine Nachbegehung dazu gibt. */
