@@ -96,6 +96,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .report .titel{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
 .report .fuss{margin-top:22px;border-top:1px solid #70665C;padding-top:5px;font-size:9px;color:#70665C;text-align:center;line-height:1.5}
 .applogo{width:40px;height:40px;background:#fff;border-radius:8px;padding:2px}
+.kzeile{cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee}.card.kzeile{border-bottom:0;padding:12px 14px;margin-bottom:8px}.kzeile:hover{background:#fdf6f6}.pfeil{font-size:26px;color:#C1272D;font-weight:700;padding-left:6px}.kbad{text-align:right}.kbad .badge{display:inline-block;margin:2px 0 2px 4px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:118px;padding:12px 8px;background:#fff;border:2px solid #e3ddd6;border-radius:14px;cursor:pointer;font:inherit;color:#2b2621;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .tile:active{transform:scale(.97)}.tile:hover{border-color:#C1272D}
@@ -158,7 +159,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.3';
+const APPVER = '2.4';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -412,6 +413,7 @@ function render(keepScroll){
   const y = window.scrollY;
   const app = $('#app');
   if(view==='start') app.innerHTML = vStart();
+  else if(view==='kunde') app.innerHTML = vKunde();
   else if(view==='kunden') app.innerHTML = vKunden();
   else if(view==='offen') app.innerHTML = vOffenSeite();
   else if(view==='list') app.innerHTML = vList();
@@ -432,32 +434,56 @@ async function showUsage(){
   try{ if(navigator.storage && navigator.storage.estimate){ const e=await navigator.storage.estimate(); const el=$('#usage'); if(el) el.textContent='Speicher belegt: '+(e.usage/1048576).toFixed(1)+' MB'; } }catch(e){}
 }
 
+let selArt = '', backView = '';
+function kundeInfo(name){
+  const kd=kundenListe().find(x=>kKey(x.firma)===kKey(name));
+  const B=list.filter(b=>kKey(b.kunde)===kKey(name)).sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.updated||0)-(a.updated||0));
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(name));
+  const M=[]; B.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach((m,i)=>{ if(isMangel(m)&&m.status!=='geprueft') M.push({b,m,i}); }));
+  const rot=O.filter(o=>oStatus(o)==='rot').length, gelb=O.filter(o=>oStatus(o)==='gelb').length;
+  return {kd,B,O,M,rot,gelb, ue:M.filter(r=>overdue(r.m)).length};
+}
 function vStart(){
   const ungesichert = list.filter(b=>(b.updated||0)>(b.lastExport||0)).length;
-  let offen=0, ue=0; list.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach(m=>{ if(isMangel(m) && m.status!=='geprueft'){ offen++; if(overdue(m)) ue++; } }));
-  const c={rot:0,gelb:0}; objekte.forEach(o=>{ const s=oStatus(o); if(c[s]!=null) c[s]++; });
-  const kl=kundenListe(), ks=alleKunden();
-  const entwuerfe=list.filter(b=>!b.locked).length;
-  const tile=(a,ic,t,sub,warn)=>`<button class="tile${warn?' warn':''}" data-a="${a}"><span class="ti">${ic}</span><b>${t}</b><span class="ts">${sub}</span></button>`;
-  return `<div class="bar"><img class="applogo" src="${LOGO}" alt=""><h1>WEINAND · Brandschutz</h1><span id="saveSt"></span></div>
+  const ks=alleKunden();
+  const rows=ks.map(k=>{ const I=kundeInfo(k.name);
+    const ort = I.kd&&I.kd.anschrift ? String(I.kd.anschrift).split('\n').slice(-1)[0] : (I.B[0]&&I.B[0].objekt||'');
+    const st = (I.rot||I.ue)?'rot':(I.gelb?'gelb':((I.O.length||I.B.length)?'gruen':'neu'));
+    return `<div class="card item lstItem kzeile" data-a="kunde" data-n="${esc(k.name)}" data-such="${esc((k.name+' '+(k.kdnr||'')+' '+ort+' '+I.O.map(o=>o.nr+' '+(o.standort||'')).join(' ')).toLowerCase())}">
+      ${dot(st)}<div class="grow"><b>${esc(k.name)}</b>${k.kdnr?` <span class="muted">· ${esc(k.kdnr)}</span>`:''}<br><span class="small muted">${esc(ort)}</span></div>
+      <div class="kbad">${I.M.length?`<span class="badge ${I.ue?'A':'B'}">${I.M.length} Mängel</span>`:''}${I.rot?`<span class="badge A">${I.rot} Prüfung fällig</span>`:''}${I.gelb?`<span class="badge B">${I.gelb} bald</span>`:''}</div><span class="pfeil">›</span></div>`; }).join('');
+  return `<div class="bar"><img class="applogo" src="${LOGO}" alt=""><h1>WEINAND · Brandschutz</h1><button data-a="scan">📷 QR</button></div>
   <main>
    ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
    ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
-   <div class="card"><label class="f" style="margin:0"><span>Schnellstart: Kundennummer eingeben</span>
-    <div style="display:flex;gap:8px"><input id="startKd" list="startKdL" inputmode="numeric" placeholder="z. B. 1001" style="flex:1"><button class="btn main" data-a="startKd">Begehung starten</button></div>
-    <datalist id="startKdL">${kl.map(k=>`<option value="${esc(k.kdnr)}">${esc(k.firma)}</option>`).join('')}</datalist></label></div>
-   <div class="tiles">
-    ${tile('new','＋','Neue Begehung','leer beginnen')}
-    ${tile('liste','📋','Begehungen',list.length+' gespeichert'+(entwuerfe?' · '+entwuerfe+' Entwurf':''))}
-    ${tile('kunden','👥','Kunden',ks.length+' Kunden'+(kl.length?'':' · Liste fehlt'))}
-    ${tile('objekte','🗂','Prüfobjekte &amp; Fristen',objekte.length+' Objekte'+(c.rot?' · '+c.rot+' überfällig':'')+(c.gelb?' · '+c.gelb+' bald':''), c.rot>0)}
-    ${tile('offen','⚠️','Offene Mängel',offen+' offen'+(ue?' · '+ue+' überfällig':''), ue>0)}
-    ${tile('scan','📷','QR scannen','Prüfobjekt öffnen')}
-    ${tile('exportAll','💾','Sicherung speichern',ungesichert?ungesichert+' ungesichert':'alles gesichert', ungesichert>0)}
-    ${tile('import','📂','Laden','Sicherung / Kundenliste')}
-   </div>
-   ${vFristen()}
-   <p class="muted" style="margin:16px 4px">Kundenliste: ${kl.length?kl.length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+   <input type="text" id="such" placeholder="🔍 Kunde, Kundennummer, Ort oder Objekt suchen" style="margin:4px 0 12px;font-size:17px;padding:12px">
+   ${rows||'<div class="card muted">Noch keine Kunden. Tippe unten auf „Laden“ und wähle die Kundenliste – oder lege einen neuen Kunden an.</div>'}
+   <button class="btn" style="width:100%;margin-top:6px" data-a="new">＋ Neuer Kunde / Begehung ohne Kundenliste</button>
+   <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button><button class="btn" style="flex:1" data-a="liste">📋 Alle Begehungen</button></div>
+   <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+  </main>`;
+}
+function vKunde(){
+  const name=selKunde, I=kundeInfo(name), k=alleKunden().find(x=>kKey(x.name)===kKey(name))||{name,kdnr:''};
+  const ap = I.kd ? (I.kd.ansprechpartner||[]).filter(p=>p.name).map(p=>esc(p.name)+(p.funktion?', '+esc(p.funktion):'')+(p.tel?' · '+esc(p.tel):'')).join('<br>') : (I.B[0]?esc(I.B[0].teilnehmer||'').replace(/\n/g,'<br>'):'');
+  const anschrift = I.kd&&I.kd.anschrift ? esc(I.kd.anschrift).replace(/\n/g,', ') : (I.B[0]?esc(I.B[0].objekt||''):'');
+  const rank={rot:0,gelb:1,neu:2,gruen:3};
+  const arten=[...new Set(I.O.map(o=>o.art))].sort((a,b)=>Object.keys(ARTEN).indexOf(a)-Object.keys(ARTEN).indexOf(b));
+  const artRows=arten.map(a=>{ const L=I.O.filter(o=>o.art===a); const w=L.map(oStatus).sort((x,y)=>rank[x]-rank[y])[0]; const r=L.filter(o=>oStatus(o)==='rot').length, g=L.filter(o=>oStatus(o)==='gelb').length;
+    return `<div class="item kzeile" data-a="kArt" data-art="${a}">${dot(w)}<div class="grow"><b>${esc(ARTEN[a]?ARTEN[a].name:a)}</b><br><span class="small muted">${L.length} Stück${r?' · <b style="color:#C1272D">'+r+' überfällig</b>':''}${g?' · '+g+' in 30 Tagen fällig':''}</span></div><span class="pfeil">›</span></div>`; }).join('');
+  const bRows=I.B.slice(0,8).map(b=>`<div class="item kzeile" data-a="open" data-id="${b.id}"><div class="grow"><b>${esc(fmtD(b.datum))}</b> · ${esc(b.anlass||'')} <span class="muted">V${b.version||1}</span><br><span class="small">${b.locked?'🔒 abgeschlossen':'Entwurf'}${(b.updated||0)>(b.lastExport||0)?' · <b style="color:#C1272D">nicht gesichert</b>':''} · ${(b.maengel||[]).filter(isMangel).length} Mängel</span></div><span class="pfeil">›</span></div>`).join('');
+  const mRows=I.M.sort((a,c)=>(a.m.frist||'9').localeCompare(c.m.frist||'9')).slice(0,15).map(r=>`<div class="item kzeile" data-a="openM" data-id="${r.b.id}" data-i="${r.i}"><span class="badge ${esc(r.m.prio)}">${esc(r.m.prio)}</span><div class="grow">Nr. ${r.m.nr} · ${esc((r.m.text||'').slice(0,70))}<br><span class="small" style="${overdue(r.m)?'color:#C1272D;font-weight:700':''}">Frist ${esc(fmtD(r.m.frist))||'–'}${overdue(r.m)?' – überfällig':''}</span></div><span class="pfeil">›</span></div>`).join('');
+  return `<div class="bar"><button data-a="start">← Start</button><h1>${esc(name)}</h1></div><main>
+   <div class="card"><b style="font-size:18px">${esc(name)}</b>${k.kdnr?` <span class="muted">· Kd-Nr. ${esc(k.kdnr)}</span>`:''}<br>
+    ${anschrift?`<span class="small">${anschrift}</span><br>`:''}${ap?`<span class="small muted">${ap}</span>`:''}</div>
+   <div class="card"><h2 style="margin-top:0">Begehungen</h2>
+    <button class="btn main" style="width:100%" data-a="kNeu" data-n="${esc(name)}" data-k="${esc(k.kdnr||'')}">＋ Neue Begehung</button>
+    ${bRows||'<p class="muted">Noch keine Begehung.</p>'}${I.B.length>8?`<p class="muted">… ${I.B.length-8} ältere unter „Alle Begehungen“</p>`:''}</div>
+   <div class="card"><h2 style="margin-top:0">Prüfobjekte</h2>
+    ${artRows||'<p class="muted">Noch keine Prüfobjekte (Türen, Feuerlöscher, Notlicht …).</p>'}
+    <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
+    ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
+   ${mRows?`<div class="card"><h2 style="margin-top:0">Offene Mängel (${I.M.length})</h2>${mRows}</div>`:''}
   </main>`;
 }
 function vKunden(){
@@ -556,7 +582,7 @@ function vEdit(){
   else if(tab==='maengel') body = vMaengel();
   else if(tab==='anlagen') body = vAnlagen();
   else body = vAbschluss();
-  return `<div class="bar"><button data-a="home">← Liste</button><h1>${esc(cur.kunde||'Neue Begehung')}</h1><span id="saveSt">${saveError?'⚠ NICHT gespeichert':''}</span><button data-a="report">📄 Bericht</button></div>
+  return `<div class="bar"><button data-a="home">← ${cur.kunde?"Kunde":"Start"}</button><h1>${esc(cur.kunde||'Neue Begehung')}</h1><span id="saveSt">${saveError?'⚠ NICHT gespeichert':''}</span><button data-a="report">📄 Bericht</button></div>
   <div class="tabs">${t('angaben','1 Angaben')}${t('pruef','2 Prüfen')}${t('maengel','3 Mängel ('+n+')')}${t('anlagen','4 Löscher & Pläne')}${t('abschluss','5 Abschluss')}</div>
   <main>${memMode?'<div class="errbox">⚠ Kein dauerhafter Speicher – am Ende unbedingt „Sicherung speichern“!</div>':''}${locked()?`<div class="lockinfo">🔒 Version ${cur.version} abgeschlossen am ${esc(cur.lockedAt)} – nicht mehr änderbar. Korrekturen nur als neue Version (Reiter 5).</div>`:''}${body}</main>`;
 }
@@ -1511,25 +1537,25 @@ function vFristen(){
    <div class="btns" style="margin-top:8px"><button class="btn" data-a="objekte" style="flex:1">🗂 Prüfobjekte &amp; QR-Codes</button><button class="btn" data-a="scan" style="flex:1">📷 QR scannen</button></div></div>`;
 }
 function vObjekte(){
-  const ks=alleKunden(); if(!selKunde && ks.length) selKunde=ks[0].name;
-  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
-  let h=`<div class="bar"><button data-a="start">← Start</button><h1>Prüfobjekte</h1><button data-a="scan">📷 Scan</button></div><main>
-   <div class="card"><label class="f"><span>Kunde</span><select id="okunde">${ks.map(k=>`<option ${kKey(k.name)===kKey(selKunde)?'selected':''}>${esc(k.name)}</option>`).join('')}<option value="__neu">+ anderer Kunde …</option></select></label>
-   <label class="f"><span>Neues Prüfobjekt</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([k,a])=>`<option value="${k}">${esc(a.name)} (alle ${a.iv} Monate)</option>`).join('')}</select></label>
-   ${O.length?`<div class="btns"><button class="btn" data-a="etiketten" style="flex:1">🏷 QR-Etiketten drucken</button><button class="btn" data-a="oliste" style="flex:1">🖨 Prüfliste drucken</button></div>`:''}</div>`;
-  if(!O.length) h+=`<p class="muted" style="padding:0 6px">Für diesen Kunden gibt es noch keine Prüfobjekte. Oben eine Art wählen.</p>`;
+  if(!selKunde){ view='start'; return vStart(); }
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde) && (!selArt || o.art===selArt)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
+  const A=selArt?ARTEN[selArt]:null;
+  let h=`<div class="bar"><button data-a="kunde">← ${esc(selKunde)}</button><h1>${A?esc(A.name):'Prüfobjekte'}</h1><button data-a="scan">📷 QR</button></div><main>
+   <p class="muted" style="margin:2px 4px 10px">${esc(selKunde)} › ${A?esc(A.name):'alle Prüfobjekte'} · ${O.length} Stück${A?' · Prüfung alle '+A.iv+' Monate':''}</p>
+   ${A?`<button class="btn main" style="width:100%;margin-bottom:12px" data-a="oNeuArt">＋ ${esc(A.name)} hinzufügen</button>`:''}`;
+  if(!O.length) h+=`<p class="muted" style="padding:0 6px">Noch keine Objekte dieser Art.</p>`;
   let last='';
-  O.forEach(o=>{ if(o.art!==last){ last=o.art; h+=`<h2 style="margin:16px 4px 6px">${esc(ARTEN[o.art]?ARTEN[o.art].name:o.art)}</h2>`; }
-    const st=oStatus(o); h+=`<div class="card item" style="cursor:pointer;margin-bottom:8px" data-a="oOpen" data-id="${o.id}"><div class="grow">${dot(st)}<b>${esc(o.nr)}</b> ${esc(o.standort||'')}<br><span class="small muted">${ST_TXT[st]} · letzte Prüfung ${o.letzte?esc(fmtD(o.letzte)):'–'} · nächste ${oNext(o)?esc(fmtD(oNext(o))):'–'}${o.entwurf?' · <b>Prüfung begonnen</b>':''}</span></div></div>`; });
+  O.forEach(o=>{ if(!selArt && o.art!==last){ last=o.art; h+=`<h2 style="margin:16px 4px 6px">${esc(ARTEN[o.art]?ARTEN[o.art].name:o.art)}</h2>`; }
+    const st=oStatus(o); h+=`<div class="card item kzeile" style="margin-bottom:8px" data-a="oOpen" data-id="${o.id}">${dot(st)}<div class="grow"><b>${esc(o.nr)}</b> ${esc(o.standort||'')}<br><span class="small muted">${ST_TXT[st]} · letzte Prüfung ${o.letzte?esc(fmtD(o.letzte)):'–'} · nächste ${oNext(o)?esc(fmtD(oNext(o))):'–'}${o.entwurf?' · <b>Prüfung begonnen</b>':''}</span></div><span class="pfeil">›</span></div>`; });
+  if(O.length) h+=`<div class="btns" style="margin-top:12px"><button class="btn" data-a="etiketten" style="flex:1">🏷 QR-Etiketten</button><button class="btn" data-a="oliste" style="flex:1">🖨 Prüfliste</button></div>`;
   return h+'</main>';
-}
-function neuesObjekt(art){
+}function neuesObjekt(art){
   const A=ARTEN[art]; if(!A || !selKunde) return;
   const same=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde) && o.art===art);
   const n=same.reduce((mx,o)=>Math.max(mx, parseInt(String(o.nr).replace(/\D/g,''))||0),0)+1;
   const k=alleKunden().find(x=>kKey(x.name)===kKey(selKunde))||{};
   const o={id:uid(), kunde:selKunde, kdnr:k.kdnr||'', art, nr:A.kurz+'-'+pad(n), standort:'', iv:A.iv, letzte:'', bem:'', daten:{}, historie:[], created:Date.now()};
-  saveObj(o).then(()=>{ curObj=o; view='objekt'; render(); });
+  saveObj(o).then(()=>{ curObj=o; selArt=art; view='objekt'; render(); window.scrollTo(0,0); });
 }
 function prNeu(o){ return {id:uid(), datum:today(), durch:DURCH, erg:{}, notiz:{}, mess:{}, plakette:'', fazit:'', start:nowStamp()}; }
 function urteil(o,p){
@@ -1543,7 +1569,7 @@ function vObjekt(){
   const A=ARTEN[o.art]||ARTEN.sonst, st=oStatus(o), p=o.entwurf;
   const fld2=(k,l,t,opts)=> t==='sel' ? `<label class="f"><span>${esc(l)}</span><select data-od="${k}"><option value=""></option>${opts.map(x=>`<option ${o.daten[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`
     : `<label class="f"><span>${esc(l)}</span><input type="text" data-od="${k}" value="${esc(o.daten[k]||'')}"></label>`;
-  let h=`<div class="bar"><button data-a="objekte">← Objekte</button><h1>${esc(o.nr)} · ${esc(o.kunde)}</h1></div><main>
+  let h=`<div class="bar"><button data-a="objekte">← ${esc(ARTEN[o.art]?ARTEN[o.art].name:"Objekte")}</button><h1>${esc(o.nr)} · ${esc(o.kunde)}</h1></div><main>
    <div class="card"><p style="margin:0 0 8px">${dot(st)}<b>${ST_TXT[st]}</b> · nächste Prüfung ${oNext(o)?'<b>'+esc(fmtD(oNext(o)))+'</b>':'–'}</p>
     <div class="row2"><label class="f"><span>Nr. / ID</span><input type="text" data-of="nr" value="${esc(o.nr)}"></label><label class="f"><span>Prüfintervall (Monate)</span><input type="number" min="1" data-of="iv" value="${esc(o.iv)}"></label></div>
     <label class="f"><span>Standort (Geschoss, Raum)</span><input type="text" data-of="standort" value="${esc(o.standort)}"></label>
@@ -1592,14 +1618,14 @@ let prDruck = null;
 function vPrDruck(){ return `<div class="bar noprint"><button data-a="oBack">← Zurück</button><h1>Prüfprotokoll</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>${prProtokoll(curObj, curObj.historie[prDruck])}`; }
 function vEtiketten(){
   const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
-  return `<div class="bar noprint"><button data-a="objekte">← Zurück</button><h1>QR-Etiketten</h1></div>
+  return `<div class="bar noprint"><button data-a="eBack">← Zurück</button><h1>QR-Etiketten</h1></div>
   <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken</button></div><p class="muted">Auf Etikettenbogen oder normales Papier drucken (Skalierung 100 %), ausschneiden und mit Klarsichtfolie am Objekt anbringen.</p></div>
   <div class="etik">${O.map(o=>`<div class="et">${QR.svg(appUrl()+'#o='+o.id,96)}<div><div style="color:#C1272D;font-weight:700;font-size:11px">WEINAND · Brandschutz</div><div style="font-size:20px;font-weight:700">${esc(o.nr)}</div><div style="font-size:10px">${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}</div><div style="font-size:10px">${esc(o.standort||'')}</div><div style="font-size:9px;color:#555">${esc(o.kunde)} · Prüfung: QR scannen</div></div></div>`).join('')}</div>`;
 }
 function vOListe(){
   const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
   const rows=O.map(o=>{ const x=(o.historie||[]).slice(-1)[0]; const st=oStatus(o); return `<tr><td><b>${esc(o.nr)}</b></td><td>${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}</td><td>${esc(o.standort)}</td><td class="c">${o.letzte?esc(fmtD(o.letzte)):''}</td><td>${x?esc(x.urteil):''}${x&&x.maengel?'<br><span class="small">'+esc(x.maengel.slice(0,120))+'</span>':''}</td><td class="c" style="color:${ST_COL[st]};font-weight:700">${oNext(o)?esc(fmtD(oNext(o))):'–'}<br><span class="small">${ST_TXT[st]}</span></td></tr>`; }).join('');
-  return `<div class="bar noprint"><button data-a="objekte">← Zurück</button><h1>Prüfliste</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>
+  return `<div class="bar noprint"><button data-a="eBack">← Zurück</button><h1>Prüfliste</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>
   <div class="report">${kopf('Prüfliste – Prüffristen',esc(selKunde),esc(fmtD(today())))}
    <table><thead><tr><th>Nr.</th><th>Art</th><th>Standort</th><th class="c">letzte Prüfung</th><th>Ergebnis</th><th class="c">nächste Prüfung</th></tr></thead>${rows}</table>
    <p class="small">Prüfintervalle nach Herstellerangaben, Zulassungen und Gefährdungsbeurteilung; die in der App vorgeschlagenen Intervalle sind anpassbar.</p>${FUSS}</div>`;
@@ -1621,7 +1647,7 @@ async function openObj(id){
   if(!objekte.length){ try{ objekte=await dbAll('objekte'); }catch(e){} }
   const o=objekte.find(x=>x.id===id);
   if(!o){ alert('Dieses Prüfobjekt ist auf diesem Gerät nicht gespeichert.\n\nTipp: Am Laptop „Alle Begehungen sichern“ und hier „Sicherung laden“ – dann sind auch die Prüfobjekte da.'); return; }
-  await flushSave(); curObj=o; selKunde=o.kunde; view='objekt'; render(); window.scrollTo(0,0);
+  await flushSave(); curObj=o; selKunde=o.kunde; selArt=o.art; view='objekt'; render(); window.scrollTo(0,0);
 }
 function hashOpen(){ const m=(location.hash||'').match(/^#o=([\w-]+)/); if(m){ history.replaceState(null,'',location.pathname+location.search); openObj(m[1]); } }
 let objSaveT=null;
@@ -1678,7 +1704,10 @@ document.addEventListener('click', async e=>{
     case 'new': await flushSave(); cur=newBegehung(); fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render(); break;
     case 'import': $('#impIn').click(); break;
     case 'open': openB(b.dataset.id); break;
-    case 'home': await flushSave(); if(cur && (cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); cur=null; view='start'; render(); break;
+    case 'home': await flushSave(); if(cur && (cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); if(cur && cur.kunde){ selKunde=cur.kunde; view='kunde'; } else view='start'; cur=null; render(); break;
+    case 'kunde': await flushSave(); if(b.dataset.n) selKunde=b.dataset.n; cur=null; list=(await dbAll('begehungen')).map(migrate); view='kunde'; render(); window.scrollTo(0,0); break;
+    case 'oNeuArt': neuesObjekt(selArt); break;
+    case 'kArt': selArt=b.dataset.art; view='objekte'; render(); window.scrollTo(0,0); break;
     case 'start': await flushSave(); list=(await dbAll('begehungen')).map(migrate); cur=null; view='start'; render(); break;
     case 'liste': view='list'; render(); break;
     case 'kunden': view='kunden'; render(); break;
@@ -1701,8 +1730,9 @@ document.addEventListener('click', async e=>{
     case 'oOpen': openObj(b.dataset.id); break;
     case 'oBack': view='objekt'; render(); break;
     case 'scan': startScan(); break;
-    case 'etiketten': view='etiketten'; render(); break;
-    case 'oliste': view='oliste'; render(); break;
+    case 'etiketten': backView=view; view='etiketten'; render(); break;
+    case 'oliste': backView=view; view='oliste'; render(); break;
+    case 'eBack': view=backView||'kunde'; render(); break;
     case 'lFristen': await loescherNachFristen(); break;
     case 'prStart': curObj.entwurf=prNeu(curObj); await saveObj(curObj); render(true); break;
     case 'prErg': { const p=curObj.entwurf, k=b.dataset.k; p.erg[k] = p.erg[k]===b.dataset.v ? '' : b.dataset.v; await saveObj(curObj); render(true); break; }
