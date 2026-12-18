@@ -155,11 +155,11 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <div id="toast"></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
-<input type="file" id="impIn" hidden>
+<input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.4';
+const APPVER = '2.4.1';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -460,6 +460,7 @@ function vStart(){
    ${rows||'<div class="card muted">Noch keine Kunden. Tippe unten auf „Laden“ und wähle die Kundenliste – oder lege einen neuen Kunden an.</div>'}
    <button class="btn" style="width:100%;margin-top:6px" data-a="new">＋ Neuer Kunde / Begehung ohne Kundenliste</button>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button><button class="btn" style="flex:1" data-a="liste">📋 Alle Begehungen</button></div>
+   <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
    <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
   </main>`;
 }
@@ -1216,7 +1217,7 @@ async function importFile(file){
   }catch(e){ alert('Die Datei konnte nicht geladen werden:\n'+e.message); }
 }
 $('#planIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) addPlan(f).finally(()=>e.target.value=''); });
-$('#impIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) importFile(f).finally(()=>e.target.value=''); });
+['#impIn','#impAny'].forEach(sel=>$(sel).addEventListener('change',e=>{ const f=e.target.files[0]; if(f) importFile(f).finally(()=>e.target.value=''); }));
 
 /* ================= Kopien: neue Version / Nachbegehung ================= */
 async function dupFotos(ids){ const out=[]; for(const id of ids){ if(fotoCache[id]){ const nid=uid(); await dbPut('fotos',{id:nid,data:fotoCache[id]}); fotoCache[nid]=fotoCache[id]; out.push(nid);} } return out; }
@@ -1703,6 +1704,7 @@ document.addEventListener('click', async e=>{
   switch(a){
     case 'new': await flushSave(); cur=newBegehung(); fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render(); break;
     case 'import': $('#impIn').click(); break;
+    case 'importAny': $('#impAny').click(); break;
     case 'open': openB(b.dataset.id); break;
     case 'home': await flushSave(); if(cur && (cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); if(cur && cur.kunde){ selKunde=cur.kunde; view='kunde'; } else view='start'; cur=null; render(); break;
     case 'kunde': await flushSave(); if(b.dataset.n) selKunde=b.dataset.n; cur=null; list=(await dbAll('begehungen')).map(migrate); view='kunde'; render(); window.scrollTo(0,0); break;
