@@ -1398,7 +1398,7 @@ function addMonths(ym,n){ if(!/^\d{4}-\d{2}$/.test(ym||'')) return ''; let [y,m]
 const fmtYM = ym=>/^\d{4}-\d{2}$/.test(ym||'')?ym.slice(5)+'/'+ym.slice(0,4):'';
 const naechste = l=>addMonths(l.letzte,24);
 const lUeber = l=>{ const n=naechste(l); return !!n && n < today().slice(0,7); };
-const lLE = l=>LE_TAB[l.rating]||0;
+const lLE = l=>/A$/.test(l.rating||'')?(LE_TAB[l.rating]||0):0; /* ASR A2.2: Grundausstattung zählt nur Löscher für Brandklasse A */
 function flaechenListe(b){ return lines(b.flaechen).map(z=>{ const m=z.match(/^(.*?)[:=]?\s*(\d+[.,]?\d*)\s*(m²|m2|qm)?\s*$/i); return m?{g:(m[1]||'').trim().replace(/[:=]$/,'').trim(), m2:parseFloat(m[2].replace(',','.'))}:null; }).filter(Boolean); }
 function leAuswertung(b){
   const L=b.loescher||[], fl=flaechenListe(b); const sum=L.reduce((s,l)=>s+lLE(l),0);
@@ -1447,9 +1447,9 @@ function vLoescher(){
 function lTabelle(b){
   const L=b.loescher||[]; if(!L.length) return '';
   const a=leAuswertung(b);
-  const rows=L.map(l=>{ const n=naechste(l), u=lUeber(l); return `<tr><td class="c"><b>${esc(l.nr)}</b></td><td>${esc(l.geschoss)}</td><td>${esc(l.standort)}</td><td>${esc(l.mittel)}</td><td class="c">${esc(l.inhalt)}</td><td class="c">${esc(l.rating)}${lLE(l)?'<br>'+lLE(l)+' LE':''}</td><td>${esc(l.hersteller)}</td><td class="c">${fmtYM(l.letzte)}</td><td class="c" style="${u?'color:#C1272D;font-weight:700':''}">${fmtYM(n)}${u?'<br>überfällig':''}</td><td class="c">${l.schild==='ja'?'✓':l.schild==='nein'?'✗':''}</td><td>${l.zustand==='io'?'i. O.':l.zustand==='mangel'?'<b>Mangel</b>':''}${l.bem?(l.zustand?' – ':'')+esc(l.bem):''}</td></tr>`; }).join('');
+  const rows=L.map(l=>{ const n=naechste(l), u=lUeber(l); return `<tr><td class="c"><b>${esc(l.nr)}</b></td><td>${esc(l.geschoss)}</td><td>${esc(l.standort)}</td><td>${esc(l.mittel)}</td><td class="c">${esc(l.inhalt)}</td><td class="c">${esc(l.rating)}${lLE(l)?'<br>'+lLE(l)+' LE':(/B$/.test(l.rating||'')?'<br><span style="font-size:9px">zählt nicht für Brandkl. A</span>':'')}</td><td>${esc(l.hersteller)}</td><td class="c">${fmtYM(l.letzte)}</td><td class="c" style="${u?'color:#C1272D;font-weight:700':''}">${fmtYM(n)}${u?'<br>überfällig':''}</td><td class="c">${l.schild==='ja'?'✓':l.schild==='nein'?'✗':''}</td><td>${l.zustand==='io'?'i. O.':l.zustand==='mangel'?'<b>Mangel</b>':''}${l.bem?(l.zustand?' – ':'')+esc(l.bem):''}</td></tr>`; }).join('');
   return `<table class="lt"><thead><tr><th class="c">Nr.</th><th>Geschoss</th><th>Standort</th><th>Löschmittel</th><th class="c">Inhalt</th><th class="c">Lösch-<br>vermögen</th><th>Hersteller / Bj.</th><th class="c">Letzte<br>Prüfung</th><th class="c">Nächste<br>Prüfung</th><th class="c">Schild /<br>frei</th><th>Zustand / Bemerkung</th></tr></thead>${rows}</table>
-   <p class="small" style="margin:6px 0 0"><b>Summe Löschmitteleinheiten: ${a.sum} LE</b>${a.rows.length?' · '+a.rows.map(r=>`${esc(r.g)} (${r.m2} m²): Bedarf ${r.soll} LE, vorhanden ${r.ist} LE – ${r.ist>=r.soll?'ausreichend':'<b>nicht ausreichend</b>'}`).join(' · '):''}<br>Bedarf nach ASR A2.2 (Grundausstattung, normale Brandgefährdung). Prüfung der Feuerlöscher durch Sachkundige spätestens alle 2 Jahre (DIN 14406-4).</p>`;
+   <p class="small" style="margin:6px 0 0"><b>Summe Löschmitteleinheiten (Brandklasse A): ${a.sum} LE</b>${a.rows.length?' · '+a.rows.map(r=>`${esc(r.g)} (${r.m2} m²): Bedarf ${r.soll} LE, vorhanden ${r.ist} LE – ${r.ist>=r.soll?'ausreichend':'<b>nicht ausreichend</b>'}`).join(' · '):''}<br>Bedarf nach ASR A2.2 (Grundausstattung, normale Brandgefährdung). Prüfung der Feuerlöscher durch Sachkundige spätestens alle 2 Jahre (DIN 14406-4).</p>`;
 }
 function vLListe(){
   return `<div class="bar noprint"><button data-a="back">← Zurück</button><h1>Feuerlöscher-Liste</h1></div>
@@ -1524,7 +1524,7 @@ function planReport(b){
 async function uebernehmeAnlagen(src, n){
   if((src.loescher||[]).length){ n.loescher = src.loescher.map(l=>Object.assign({}, l, {id:uid(), zustand:'', schild:'', bem:''})); n.flaechen = src.flaechen||''; }
   n.plaene = [];
-  for(const p of (src.plaene||[])){ let data=fotoCache[p.id]; if(!data){ const f=await dbGet('fotos',p.id); data=f&&f.data; } if(!data) continue; const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; n.plaene.push({id, titel:p.titel, marker:[]}); }
+  for(const p of (src.plaene||[])){ let data=fotoCache[p.id]; if(!data){ const f=await dbGet('fotos',p.id); data=f&&f.data; } if(!data) continue; const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; n.plaene.push({id, kpId:p.kpId, titel:p.titel, marker:(p.marker||[]).filter(m=>m.t==='z'||m.t==='o'||m.t==='n').map(m=>Object.assign({},m))}); }
   if(n.loescher||n.plaene.length) n.log.push({t:nowStamp(), x:'Feuerlöscherliste ('+((n.loescher||[]).length)+') und Pläne ('+n.plaene.length+') übernommen – Zustand neu prüfen'});
 }
 
