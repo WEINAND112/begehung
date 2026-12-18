@@ -162,7 +162,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.5';
+const APPVER = '2.5.1';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -464,6 +464,7 @@ function vStart(){
    ${rows||'<div class="card muted">Noch keine Kunden. Tippe unten auf „Laden“ und wähle die Kundenliste – oder lege einen neuen Kunden an.</div>'}
    <button class="btn" style="width:100%;margin-top:6px" data-a="kNeuKunde">＋ Neuer Kunde</button>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button><button class="btn" style="flex:1" data-a="liste">📋 Alle Begehungen</button></div>
+   ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
    <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
    <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
   </main>`;
@@ -1219,7 +1220,7 @@ function vKundeEdit(){
     <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="kObjNeu" placeholder="weiteres Feld, z. B. Löschwasser" style="flex:1"><button class="btn" style="width:auto" data-a="kObjAdd">＋</button></div></div>
    <button class="btn main big" data-a="kSave">💾 Kundendaten speichern</button>
    ${!k.neu?`<button class="btn" style="margin-top:8px;width:100%" data-a="kDel">Kunden aus der Kundenliste entfernen</button>`:''}
-   <p class="small muted" style="margin:10px 4px">${k.quelle?'Stammt aus '+esc(k.quelle)+'. ':''}Änderungen gelten in der App und gehen mit „Sichern“ auf das andere Gerät. In die Excel-Kundenakte am Laptop werden sie <b>nicht</b> automatisch geschrieben.</p>
+   <p class="small muted" style="margin:10px 4px">${k.quelle?'Stammt aus '+esc(k.quelle)+'. ':''}Änderungen gelten in der App und gehen mit „Sichern“ auf das andere Gerät. In die Excel-Kundenakte kommen sie über „📤 an Laptop senden“ (Startseite) und am Laptop „Kundenakten_aktualisieren“.</p>
   </main>`;
 }
 function kEditInput(t){
@@ -1244,13 +1245,25 @@ async function kundeSpeichern(){
     list=(await dbAll('begehungen')).map(migrate);
   }
   selKunde=out.firma; kEdit=null; view='kunde'; render(); window.scrollTo(0,0);
-  toast('Kundendaten gespeichert ✓'+(umb?' · '+umb+' Einträge umbenannt':''),3000);
+  toast('Kundendaten gespeichert ✓ – für die Excel-Akte auf der Startseite „an Laptop senden“',4000);
   if(gesp) alert(gesp+' abgeschlossene Begehung(en) behalten den alten Namen „'+kEditAlt+'“ (abgeschlossene Berichte werden nicht verändert).');
 }
 async function kundeEntfernen(){
   const k=kEdit; if(!confirm('„'+k.firma+'“ aus der Kundenliste der App entfernen?\n\nBegehungen und Prüfobjekte bleiben erhalten. Die Excel-Kundenakte am Laptop bleibt unverändert.')) return;
   const arr=kundenEigen().filter(e=>String(e.kdnr)!==String(k.kdnr)); arr.push({kdnr:k.kdnr, firma:k.firma, geloescht:true, geaendert:nowIso()}); setKundenEigen(arr);
   kEdit=null; view='start'; render(); toast('Aus der Kundenliste entfernt');
+}
+const kundenOffen = ()=>kundenEigen().filter(e=>(e.geaendert||'')>kundenStand());
+async function kundenSenden(){
+  const arr=kundenEigen(); if(!arr.length){ alert('Keine geänderten Kunden.'); return; }
+  const name='Kundenaenderungen_WEINAND_'+nowIso().replace(/[ :]/g,'-')+'.json';
+  const text=JSON.stringify({app:'weinand-kundenaenderungen', erstellt:nowIso(), kunden:arr}, null, 1);
+  try{
+    const f=new File([text], name, {type:'application/json'});
+    if(navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:'Kundenänderungen WEINAND'}); toast('Im Teilen-Menü „OneDrive“ wählen → Ordner Begehung_Tablet',5000); return; }
+  }catch(e){ if(e && e.name==='AbortError') return; }
+  download(name, text);
+  alert('Datei „'+name+'“ wurde gespeichert (Ordner Downloads).\n\nAm Laptop: Datei in OneDrive\\Begehung_Tablet legen (oder in Downloads lassen) und „Kundenakten_aktualisieren“ ausführen.');
 }
 function nowIso(){ const d=new Date(); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 const kundenStand = ()=>kundenDaten().stand||'';
@@ -1823,6 +1836,7 @@ document.addEventListener('click', async e=>{
     case 'kApDel': kEdit.ansprechpartner.splice(+b.dataset.i,1); render(true); break;
     case 'kObjAdd': { const v=($('#kObjNeu').value||'').trim(); if(v){ kEdit.objekt.push([v,'']); render(true); } break; }
     case 'kSave': await kundeSpeichern(); break;
+    case 'kSenden': await kundenSenden(); break;
     case 'kDel': await kundeEntfernen(); break;
     case 'kObjAlle': selArt=''; view='objekte'; render(); window.scrollTo(0,0); break;
     case 'kArt': selArt=b.dataset.art; view='objekte'; render(); window.scrollTo(0,0); break;
