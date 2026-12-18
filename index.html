@@ -97,6 +97,9 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .report .fuss{margin-top:22px;border-top:1px solid #70665C;padding-top:5px;font-size:9px;color:#70665C;text-align:center;line-height:1.5}
 .applogo{width:40px;height:40px;background:#fff;border-radius:8px;padding:2px}
 .kzeile{cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 4px;border-bottom:1px solid #eee}.card.kzeile{border-bottom:0;padding:12px 14px;margin-bottom:8px}.kzeile:hover{background:#fdf6f6}.pfeil{font-size:26px;color:#C1272D;font-weight:700;padding-left:6px}.kbad{text-align:right}.kbad .badge{display:inline-block;margin:2px 0 2px 4px}
+.kstand{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}.kst{background:#fff;border-radius:12px;padding:10px 6px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}.kst b{display:block;font-size:20px}.kst span{font-size:12px;color:#70665C}.kst.warn{background:#fdf1f1}.kst.warn b{color:#C1272D}
+.kakt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.kakt .btn{margin:0;width:100%;min-height:52px;font-size:16px}
+@media (max-width:560px){.kstand{grid-template-columns:repeat(2,1fr)}}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:118px;padding:12px 8px;background:#fff;border:2px solid #e3ddd6;border-radius:14px;cursor:pointer;font:inherit;color:#2b2621;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .tile:active{transform:scale(.97)}.tile:hover{border-color:#C1272D}
@@ -159,7 +162,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.4.2';
+const APPVER = '2.5';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -414,6 +417,7 @@ function render(keepScroll){
   const app = $('#app');
   if(view==='start') app.innerHTML = vStart();
   else if(view==='kunde') app.innerHTML = vKunde();
+  else if(view==='kundeEdit') app.innerHTML = vKundeEdit();
   else if(view==='kunden') app.innerHTML = vKunden();
   else if(view==='offen') app.innerHTML = vOffenSeite();
   else if(view==='list') app.innerHTML = vList();
@@ -458,7 +462,7 @@ function vStart(){
    ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
    <input type="text" id="such" placeholder="🔍 Kunde, Kundennummer, Ort oder Objekt suchen" style="margin:4px 0 12px;font-size:17px;padding:12px">
    ${rows||'<div class="card muted">Noch keine Kunden. Tippe unten auf „Laden“ und wähle die Kundenliste – oder lege einen neuen Kunden an.</div>'}
-   <button class="btn" style="width:100%;margin-top:6px" data-a="new">＋ Neuer Kunde / Begehung ohne Kundenliste</button>
+   <button class="btn" style="width:100%;margin-top:6px" data-a="kNeuKunde">＋ Neuer Kunde</button>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button><button class="btn" style="flex:1" data-a="liste">📋 Alle Begehungen</button></div>
    <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
    <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
@@ -466,25 +470,46 @@ function vStart(){
 }
 function vKunde(){
   const name=selKunde, I=kundeInfo(name), k=alleKunden().find(x=>kKey(x.name)===kKey(name))||{name,kdnr:''};
-  const ap = I.kd ? (I.kd.ansprechpartner||[]).filter(p=>p.name).map(p=>esc(p.name)+(p.funktion?', '+esc(p.funktion):'')+(p.tel?' · '+esc(p.tel):'')).join('<br>') : (I.B[0]?esc(I.B[0].teilnehmer||'').replace(/\n/g,'<br>'):'');
-  const anschrift = I.kd&&I.kd.anschrift ? esc(I.kd.anschrift).replace(/\n/g,', ') : (I.B[0]?esc(I.B[0].objekt||''):'');
+  const kd=I.kd, lb=I.B[0];
+  const apL = kd ? (kd.ansprechpartner||[]).filter(p=>p.name) : lines(lb&&lb.teilnehmer||'').map(l=>({name:l}));
+  const ap = apL.map(p=>`<div style="margin:4px 0"><b>${esc(p.name)}</b>${p.funktion?' · '+esc(p.funktion):''}${p.tel?`<br><a href="tel:${esc(String(p.tel).replace(/[^\d+]/g,''))}" style="color:#C1272D">📞 ${esc(p.tel)}</a>`:''}${p.mail?`${p.tel?' · ':'<br>'}<a href="mailto:${esc(p.mail)}" style="color:#C1272D">✉ ${esc(p.mail)}</a>`:''}</div>`).join('');
+  const anschrift = kd&&kd.anschrift ? esc(kd.anschrift).replace(/\n/g,', ') : (lb?esc(lb.objekt||''):'');
+  const od = kd ? (kd.objekt||[]).filter(x=>x[1]).map(x=>`<tr><td class="muted" style="padding:3px 8px 3px 0;vertical-align:top;white-space:nowrap">${esc(x[0])}</td><td style="padding:3px 0">${esc(x[1])}</td></tr>`).join('') : '';
   const rank={rot:0,gelb:1,neu:2,gruen:3};
   const arten=[...new Set(I.O.map(o=>o.art))].sort((a,b)=>Object.keys(ARTEN).indexOf(a)-Object.keys(ARTEN).indexOf(b));
   const artRows=arten.map(a=>{ const L=I.O.filter(o=>o.art===a); const w=L.map(oStatus).sort((x,y)=>rank[x]-rank[y])[0]; const r=L.filter(o=>oStatus(o)==='rot').length, g=L.filter(o=>oStatus(o)==='gelb').length;
     return `<div class="item kzeile" data-a="kArt" data-art="${a}">${dot(w)}<div class="grow"><b>${esc(ARTEN[a]?ARTEN[a].name:a)}</b><br><span class="small muted">${L.length} Stück${r?' · <b style="color:#C1272D">'+r+' überfällig</b>':''}${g?' · '+g+' in 30 Tagen fällig':''}</span></div><span class="pfeil">›</span></div>`; }).join('');
   const bRows=I.B.slice(0,8).map(b=>`<div class="item kzeile" data-a="open" data-id="${b.id}"><div class="grow"><b>${esc(fmtD(b.datum))}</b> · ${esc(b.anlass||'')} <span class="muted">V${b.version||1}</span><br><span class="small">${b.locked?'🔒 abgeschlossen':'Entwurf'}${(b.updated||0)>(b.lastExport||0)?' · <b style="color:#C1272D">nicht gesichert</b>':''} · ${(b.maengel||[]).filter(isMangel).length} Mängel</span></div><span class="pfeil">›</span></div>`).join('');
   const mRows=I.M.sort((a,c)=>(a.m.frist||'9').localeCompare(c.m.frist||'9')).slice(0,15).map(r=>`<div class="item kzeile" data-a="openM" data-id="${r.b.id}" data-i="${r.i}"><span class="badge ${esc(r.m.prio)}">${esc(r.m.prio)}</span><div class="grow">Nr. ${r.m.nr} · ${esc((r.m.text||'').slice(0,70))}<br><span class="small" style="${overdue(r.m)?'color:#C1272D;font-weight:700':''}">Frist ${esc(fmtD(r.m.frist))||'–'}${overdue(r.m)?' – überfällig':''}</span></div><span class="pfeil">›</span></div>`).join('');
+  const naechste = I.O.map(oNext).filter(Boolean).sort()[0];
+  const stand = (lbl,val,warn)=>`<div class="kst${warn?' warn':''}"><b>${val}</b><span>${lbl}</span></div>`;
   return `<div class="bar"><button data-a="start">← Start</button><h1>${esc(name)}</h1></div><main>
-   <div class="card"><b style="font-size:18px">${esc(name)}</b>${k.kdnr?` <span class="muted">· Kd-Nr. ${esc(k.kdnr)}</span>`:''}<br>
-    ${anschrift?`<span class="small">${anschrift}</span><br>`:''}${ap?`<span class="small muted">${ap}</span>`:''}</div>
+   <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:20px">${esc(name)}</b>${k.kdnr?`<br><span class="muted">Kundennummer ${esc(k.kdnr)}</span>`:''}</div>
+     <button class="btn" style="width:auto;margin:0" data-a="kEdit">✏️ Bearbeiten</button></div>
+    ${anschrift?`<p style="margin:10px 0 4px">📍 ${anschrift}</p>`:''}
+    ${ap?`<div style="margin-top:8px">${ap}</div>`:'<p class="muted">Noch kein Ansprechpartner eingetragen.</p>'}
+    ${od?`<details style="margin-top:8px"><summary style="cursor:pointer;color:#C1272D;font-weight:700">Objektdaten</summary><table style="margin-top:6px;font-size:14px">${od}</table></details>`:''}
+   </div>
+   <div class="kstand">
+    ${stand('letzte Begehung', lb?esc(fmtD(lb.datum)):'–')}
+    ${stand('offene Mängel', I.M.length, I.ue>0)}
+    ${stand('Prüfungen überfällig', I.rot, I.rot>0)}
+    ${stand('nächste Prüfung', naechste?esc(fmtD(naechste)):'–', I.gelb>0)}
+   </div>
+   <div class="kakt">
+    <button class="btn main" data-a="kNeu" data-n="${esc(name)}" data-k="${esc(k.kdnr||'')}">＋ Neue Begehung</button>
+    ${lb&&!lb.locked?`<button class="btn" data-a="open" data-id="${lb.id}">▶ Begehung fortsetzen</button>`:''}
+    <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
+    <button class="btn" data-a="scan">📷 QR scannen</button>
+   </div>
+   ${mRows?`<div class="card"><h2 style="margin-top:0">Offene Mängel (${I.M.length})</h2>${mRows}</div>`:''}
    <div class="card"><h2 style="margin-top:0">Begehungen</h2>
-    <button class="btn main" style="width:100%" data-a="kNeu" data-n="${esc(name)}" data-k="${esc(k.kdnr||'')}">＋ Neue Begehung</button>
     ${bRows||'<p class="muted">Noch keine Begehung.</p>'}${I.B.length>8?`<p class="muted">… ${I.B.length-8} ältere unter „Alle Begehungen“</p>`:''}</div>
    <div class="card"><h2 style="margin-top:0">Prüfobjekte</h2>
     ${artRows||'<p class="muted">Noch keine Prüfobjekte (Türen, Feuerlöscher, Notlicht …).</p>'}
     <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
     ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
-   ${mRows?`<div class="card"><h2 style="margin-top:0">Offene Mängel (${I.M.length})</h2>${mRows}</div>`:''}
   </main>`;
 }
 function vKunden(){
@@ -1114,7 +1139,7 @@ async function exportAll(){
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen()});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1123,8 +1148,9 @@ async function exportAll(){
 }
 async function importMulti(o){
   const arr = (o.begehungen||[]).filter(validShape); const fotos = o.fotos||{};
+  if(Array.isArray(o.kundenEigen)){ const arr=kundenEigen(); o.kundenEigen.forEach(e=>{ const i=arr.findIndex(x=>String(x.kdnr)===String(e.kdnr)); if(i<0) arr.push(e); else if((e.geaendert||'')>(arr[i].geaendert||'')) arr[i]=e; }); setKundenEigen(arr); }
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
-  if(!arr.length){ if(objN){ render(); alert(objN+' Prüfobjekte geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
+  if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; if(objN||kN){ render(); alert((objN?objN+' Prüfobjekte':'')+(objN&&kN?' und ':'')+(kN?kN+' geänderte Kunden':'')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
   let neu=0, upd=0, skip=0, hashBad=[];
   for(const b of arr){
@@ -1145,7 +1171,88 @@ function kundenDaten(){
   const w=window.WB_KUNDEN; if(w && (!o || String(w.stand||'')>String(o.stand||''))) o=w;
   return o||{kunden:[]};
 }
-const kundenListe = ()=>(kundenDaten().kunden||[]).filter(k=>k && k.kdnr);
+/* Eigene Änderungen am Kundenstamm (in der App bearbeitet oder neu angelegt) */
+function kundenEigen(){ try{ return JSON.parse(localStorage.getItem('wb_kunden_eigen')||'{}').kunden||[]; }catch(e){ return []; } }
+function setKundenEigen(arr){ localStorage.setItem('wb_kunden_eigen', JSON.stringify({kunden:arr})); }
+const kundenListe = ()=>{
+  const base=(kundenDaten().kunden||[]).filter(k=>k && k.kdnr), stand=kundenStand();
+  const m=new Map(base.map(k=>[String(k.kdnr).trim(), k]));
+  kundenEigen().forEach(e=>{ const n=String(e.kdnr).trim(); const b=m.get(n);
+    if(e.geloescht){ if(!b || (e.geaendert||'')>=stand) m.delete(n); return; }
+    if(!b || (e.geaendert||'')>=stand) m.set(n, e); });
+  return [...m.values()];
+};
+const kundeGeaendert = kdnr=>kundenEigen().some(e=>String(e.kdnr)===String(kdnr) && !e.geloescht);
+let kEdit=null, kEditAlt='';
+function naechsteKdnr(){ const nums=alleKunden().map(k=>parseInt(k.kdnr)).concat(kundenListe().map(k=>parseInt(k.kdnr))).filter(n=>!isNaN(n)); return String(nums.length?Math.max(...nums)+1:1001); }
+const OBJ_LABELS=['Nutzung','Fläche / Geschosse','Beschäftigte','Öffnungszeiten','Personalfreie Zeiten','Brandmeldeanlage / Alarmierung','Sammelstelle','Brandschutzkonzept'];
+function kundeBearbeiten(name){
+  const k=alleKunden().find(x=>kKey(x.name)===kKey(name));
+  const kd=kundenListe().find(x=>kKey(x.firma)===kKey(name) || (k&&k.kdnr&&String(x.kdnr)===String(k.kdnr)));
+  if(kd) kEdit=JSON.parse(JSON.stringify(kd));
+  else { const b=list.filter(x=>kKey(x.kunde)===kKey(name)).sort((a,c)=>(c.updated||0)-(a.updated||0))[0]||{};
+    kEdit={kdnr:(k&&k.kdnr)||naechsteKdnr(), firma:name||'', anschrift:b.objekt||'', ansprechpartner:lines(b.teilnehmer||'').map(l=>({name:l.split(',')[0].trim(), funktion:l.split(',').slice(1).join(',').trim(), mail:'', tel:''})), objekt:[] , neu:!k||!k.kdnr}; }
+  kEdit.ansprechpartner=(kEdit.ansprechpartner||[]).map(p=>Object.assign({name:'',funktion:'',mail:'',tel:''},p));
+  if(!kEdit.ansprechpartner.length) kEdit.ansprechpartner.push({name:'',funktion:'',mail:'',tel:''});
+  const have=(kEdit.objekt||[]).map(x=>x[0]); kEdit.objekt=(kEdit.objekt||[]).concat(OBJ_LABELS.filter(l=>!have.includes(l)).map(l=>[l,'']));
+  kEditAlt=kEdit.firma||''; view='kundeEdit'; render(); window.scrollTo(0,0);
+}
+function neuerKunde(){ kEdit={kdnr:naechsteKdnr(), firma:'', anschrift:'', mail:'', ansprechpartner:[{name:'',funktion:'',mail:'',tel:''}], objekt:OBJ_LABELS.map(l=>[l,'']), neu:true}; kEditAlt=''; view='kundeEdit'; render(); window.scrollTo(0,0); }
+function vKundeEdit(){
+  const k=kEdit;
+  const inp=(attr,val,ph,type)=>`<input type="${type||'text'}" ${attr} value="${esc(val||'')}" placeholder="${esc(ph||'')}">`;
+  return `<div class="bar"><button data-a="kEditAbbr">← Zurück</button><h1>${k.neu?'Neuer Kunde':'Kundendaten'}</h1></div><main>
+   <div class="card">
+    <div class="row2"><label class="f"><span>Kundennummer</span>${k.neu?inp('data-ke="kdnr" inputmode="numeric"',k.kdnr):`<input type="text" value="${esc(k.kdnr)}" disabled>`}</label>
+    <label class="f"><span>Firma / Name *</span>${inp('data-ke="firma"',k.firma,'z. B. Muster GmbH')}</label></div>
+    <label class="f"><span>Anschrift (Objekt)</span><textarea data-ke="anschrift" rows="2" placeholder="Straße Nr., PLZ Ort">${esc(k.anschrift||'')}</textarea></label>
+    <label class="f"><span>E-Mail allgemein</span>${inp('data-ke="mail"',k.mail,'','email')}</label>
+   </div>
+   <div class="card"><h2 style="margin-top:0">Ansprechpartner</h2>
+    ${k.ansprechpartner.map((p,i)=>`<div style="border-top:1px solid #eee;padding-top:8px;margin-top:8px">
+      <div class="row2"><label class="f"><span>Name</span>${inp(`data-kap="${i}" data-kf="name"`,p.name)}</label><label class="f"><span>Funktion</span>${inp(`data-kap="${i}" data-kf="funktion"`,p.funktion,'z. B. Geschäftsführer')}</label></div>
+      <div class="row2"><label class="f"><span>E-Mail</span>${inp(`data-kap="${i}" data-kf="mail"`,p.mail,'','email')}</label><label class="f"><span>Telefon</span>${inp(`data-kap="${i}" data-kf="tel"`,p.tel,'','tel')}</label></div>
+      ${k.ansprechpartner.length>1?`<button class="btn" style="width:auto" data-a="kApDel" data-i="${i}">✕ entfernen</button>`:''}</div>`).join('')}
+    <button class="btn" style="margin-top:10px" data-a="kApAdd">＋ Ansprechpartner</button></div>
+   <div class="card"><h2 style="margin-top:0">Objektdaten</h2>
+    ${k.objekt.map((o,i)=>`<label class="f"><span>${esc(o[0])}</span><textarea data-kob="${i}" rows="1">${esc(o[1]||'')}</textarea></label>`).join('')}
+    <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="kObjNeu" placeholder="weiteres Feld, z. B. Löschwasser" style="flex:1"><button class="btn" style="width:auto" data-a="kObjAdd">＋</button></div></div>
+   <button class="btn main big" data-a="kSave">💾 Kundendaten speichern</button>
+   ${!k.neu?`<button class="btn" style="margin-top:8px;width:100%" data-a="kDel">Kunden aus der Kundenliste entfernen</button>`:''}
+   <p class="small muted" style="margin:10px 4px">${k.quelle?'Stammt aus '+esc(k.quelle)+'. ':''}Änderungen gelten in der App und gehen mit „Sichern“ auf das andere Gerät. In die Excel-Kundenakte am Laptop werden sie <b>nicht</b> automatisch geschrieben.</p>
+  </main>`;
+}
+function kEditInput(t){
+  if(t.dataset.ke) kEdit[t.dataset.ke]=t.value;
+  else if(t.dataset.kap!=null) kEdit.ansprechpartner[+t.dataset.kap][t.dataset.kf]=t.value;
+  else if(t.dataset.kob!=null) kEdit.objekt[+t.dataset.kob][1]=t.value;
+}
+async function kundeSpeichern(){
+  const k=kEdit; k.firma=String(k.firma||'').trim(); k.kdnr=String(k.kdnr||'').trim();
+  if(!k.firma){ alert('Bitte Firma / Name eintragen.'); return; }
+  if(!k.kdnr){ alert('Bitte Kundennummer eintragen.'); return; }
+  if(k.neu && kundenListe().some(x=>String(x.kdnr)===k.kdnr)){ alert('Kundennummer '+k.kdnr+' ist schon vergeben.'); return; }
+  if(k.neu && alleKunden().some(x=>kKey(x.name)===kKey(k.firma) && x.kdnr && x.kdnr!==k.kdnr)){ alert('Diesen Kundennamen gibt es schon mit einer anderen Kundennummer.'); return; }
+  const out={kdnr:k.kdnr, firma:k.firma, anschrift:String(k.anschrift||'').trim(), mail:String(k.mail||'').trim(),
+    ansprechpartner:k.ansprechpartner.filter(p=>String(p.name||'').trim()).map(p=>({name:p.name.trim(),funktion:(p.funktion||'').trim(),mail:(p.mail||'').trim(),tel:(p.tel||'').trim()})),
+    objekt:k.objekt.filter(o=>String(o[1]||'').trim()).map(o=>[o[0],o[1].trim()]), quelle:k.quelle||'in der App angelegt', geaendert:nowIso()};
+  const arr=kundenEigen().filter(e=>String(e.kdnr)!==out.kdnr); arr.push(out); setKundenEigen(arr);
+  let umb=0, gesp=0;
+  if(kEditAlt && kKey(kEditAlt)!==kKey(out.firma)){
+    for(const o of objekte.filter(o=>kKey(o.kunde)===kKey(kEditAlt))){ o.kunde=out.firma; o.kdnr=out.kdnr; await saveObj(o); umb++; }
+    for(const b of list.filter(b=>kKey(b.kunde)===kKey(kEditAlt))){ if(b.locked){ gesp++; continue; } const B=migrate(await dbGet('begehungen',b.id)); B.kunde=out.firma; B.kdnr=out.kdnr; B.updated=Date.now(); B.log.push({t:nowStamp(),x:'Kundenname geändert: '+kEditAlt+' → '+out.firma}); await dbPut('begehungen',B); umb++; }
+    list=(await dbAll('begehungen')).map(migrate);
+  }
+  selKunde=out.firma; kEdit=null; view='kunde'; render(); window.scrollTo(0,0);
+  toast('Kundendaten gespeichert ✓'+(umb?' · '+umb+' Einträge umbenannt':''),3000);
+  if(gesp) alert(gesp+' abgeschlossene Begehung(en) behalten den alten Namen „'+kEditAlt+'“ (abgeschlossene Berichte werden nicht verändert).');
+}
+async function kundeEntfernen(){
+  const k=kEdit; if(!confirm('„'+k.firma+'“ aus der Kundenliste der App entfernen?\n\nBegehungen und Prüfobjekte bleiben erhalten. Die Excel-Kundenakte am Laptop bleibt unverändert.')) return;
+  const arr=kundenEigen().filter(e=>String(e.kdnr)!==String(k.kdnr)); arr.push({kdnr:k.kdnr, firma:k.firma, geloescht:true, geaendert:nowIso()}); setKundenEigen(arr);
+  kEdit=null; view='start'; render(); toast('Aus der Kundenliste entfernt');
+}
+function nowIso(){ const d=new Date(); const p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes()); }
 const kundenStand = ()=>kundenDaten().stand||'';
 function findKunde(nr){
   nr=String(nr||'').trim(); if(!nr) return null;
@@ -1709,6 +1816,15 @@ document.addEventListener('click', async e=>{
     case 'home': await flushSave(); if(cur && (cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); if(cur && cur.kunde){ selKunde=cur.kunde; view='kunde'; } else view='start'; cur=null; render(); break;
     case 'kunde': await flushSave(); if(b.dataset.n) selKunde=b.dataset.n; cur=null; list=(await dbAll('begehungen')).map(migrate); view='kunde'; render(); window.scrollTo(0,0); break;
     case 'oNeuArt': neuesObjekt(selArt); break;
+    case 'kEdit': kundeBearbeiten(selKunde); break;
+    case 'kNeuKunde': neuerKunde(); break;
+    case 'kEditAbbr': { const neu=kEdit&&kEdit.neu&&!alleKunden().some(x=>kKey(x.name)===kKey(kEditAlt)); kEdit=null; view=neu?'start':'kunde'; render(); break; }
+    case 'kApAdd': kEdit.ansprechpartner.push({name:'',funktion:'',mail:'',tel:''}); render(true); break;
+    case 'kApDel': kEdit.ansprechpartner.splice(+b.dataset.i,1); render(true); break;
+    case 'kObjAdd': { const v=($('#kObjNeu').value||'').trim(); if(v){ kEdit.objekt.push([v,'']); render(true); } break; }
+    case 'kSave': await kundeSpeichern(); break;
+    case 'kDel': await kundeEntfernen(); break;
+    case 'kObjAlle': selArt=''; view='objekte'; render(); window.scrollTo(0,0); break;
     case 'kArt': selArt=b.dataset.art; view='objekte'; render(); window.scrollTo(0,0); break;
     case 'start': await flushSave(); list=(await dbAll('begehungen')).map(migrate); cur=null; view='start'; render(); break;
     case 'liste': view='list'; render(); break;
@@ -1854,6 +1970,7 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('input', e=>{
   const t = e.target;
+  if(view==='kundeEdit' && kEdit){ kEditInput(t); return; }
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lstItem').forEach(el=>{ el.style.display = !q || el.dataset.such.includes(q) ? '' : 'none'; }); return; }
   if(!cur || locked()) return;
