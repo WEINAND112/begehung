@@ -437,7 +437,8 @@ function vList(){
    ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
    <button class="btn main big" data-a="new">＋ Neue Begehung starten</button>
    ${kunden.length?`<label class="f" style="margin-top:6px"><span>…oder neue Begehung für bestehenden Kunden (Stammdaten werden übernommen)</span><select data-a="newFrom"><option value="">– Kunde auswählen –</option>${kunden.map(b=>`<option value="${b.id}">${esc(b.kunde)}${b.objekt?' – '+esc(b.objekt):''}</option>`).join('')}</select></label>`:''}
-   <div class="btns"><button class="btn" style="flex:1" data-a="import">📂 Sicherung laden</button>${list.length?'<button class="btn" style="flex:1" data-a="exportAll">💾 Alle Begehungen sichern</button>':''}</div>
+   <div class="btns"><button class="btn" style="flex:1" data-a="import">📂 Sicherung / Kundenliste laden</button>${list.length?'<button class="btn" style="flex:1" data-a="exportAll">💾 Alle Begehungen sichern</button>':''}</div>
+   ${(()=>{ const kl=kundenListe(); return `<p class="muted" style="margin:6px 2px 0">Kundenliste: ${kl.length?kl.length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'}</p>`; })()}
    ${vOffen()}
    <h2 style="margin-top:18px">Meine Begehungen</h2>
    ${list.length>3?'<input type="text" id="such" placeholder="🔍 Suchen (Kunde, Objekt, Bericht-Nr.)" style="margin-bottom:12px">':''}
@@ -473,11 +474,18 @@ function fld(label,f,type,extra){
 }
 function vAngaben(){
   const opts = ['Erstbegehung','Jahresbegehung','Nachbegehung','Sonstiges'].map(o=>`<option ${cur.anlass===o?'selected':''}>${o}</option>`).join('');
+  const kl = kundenListe();
+  const dl = kl.map(k=>`<option value="${esc(k.kdnr)}">${esc(k.firma)}</option>`).join('');
   return `<div class="card">
+   <label class="f"><span>Kundennummer – füllt die Kundendaten automatisch aus${kl.length?'':' (erst „Kundenliste laden“ auf der Startseite)'}</span>
+    <div style="display:flex;gap:8px"><input type="text" data-f="kdnr" id="kdnrIn" list="kdnrList" inputmode="numeric" value="${esc(cur.kdnr)}" ${dis()} style="flex:1">
+    ${locked()?'':'<button class="btn" data-a="kdHol" style="width:auto;margin:0">Daten holen</button>'}</div></label>
+   <datalist id="kdnrList">${dl}</datalist>
    ${fld('Kunde *','kunde','text','placeholder="z. B. fitZone"')}
    ${fld('Objekt / Anschrift *','objekt')}
    <div class="row2">${fld('Datum','datum','date')}${fld('Uhrzeit','uhrzeit','time')}</div>
-   <div class="row2"><label class="f"><span>Anlass</span><select data-f="anlass" ${dis()}>${opts}</select></label>${fld('Kundennummer','kdnr')}</div>
+   <label class="f"><span>Anlass</span><select data-f="anlass" ${dis()}>${opts}</select></label>
+   ${fld('Objektdaten (Nutzung, Fläche, Beschäftigte, Alarmierung, Sammelstelle …)','objektInfo','area','rows="4"')}
    ${fld('Teilnehmer Kunde (Name, Funktion)','teilnehmer','area','placeholder="z. B. Herr Muster, Betriebsleiter"')}
    ${fld('E-Mail Kunde (für den Bericht)','emailKunde','text','inputmode="email" placeholder="name@firma.de"')}
    ${fld('Begehung durch','durch')}
@@ -665,6 +673,7 @@ function vReport(){
     <tr><td class="k">Kunde</td><td>${esc(b.kunde)}</td></tr>
     <tr><td class="k">Objekt / Anschrift</td><td>${esc(b.objekt)}</td></tr>
     <tr><td class="k">Kundennummer</td><td>${esc(b.kdnr)}</td></tr>
+    ${b.objektInfo?`<tr><td class="k">Objektdaten</td><td>${esc(b.objektInfo).replace(/\n/g,'<br>')}</td></tr>`:''}
     <tr><td class="k">Datum / Uhrzeit</td><td>${esc(fmtD(b.datum))} ${b.uhrzeit?esc(b.uhrzeit)+' Uhr':''}</td></tr>
     <tr><td class="k">Anlass</td><td>${anl}${b.vorgaenger?'<br><span class="small">Bezug: '+esc(b.vorgaenger)+'</span>':''}</td></tr>
     <tr><td class="k">Teilnehmer Kunde</td><td>${esc(b.teilnehmer).replace(/\n/g,'<br>')}</td></tr>
@@ -1003,9 +1012,52 @@ async function importMulti(o){
   list = (await dbAll('begehungen')).map(migrate); render();
   alert('Geladen: '+neu+' neu, '+upd+' aktualisiert, '+skip+' übersprungen (auf dem Gerät gleich oder neuer).'+(hashBad.length?'\n\nWARNUNG – Prüfsumme stimmt nicht bei:\n'+hashBad.join('\n'):''));
 }
+/* ================= Kundenstamm ================= */
+function kundenDaten(){
+  let o=null; try{ o=JSON.parse(localStorage.getItem('wb_kundenliste')||'null'); }catch(e){}
+  const w=window.WB_KUNDEN; if(w && (!o || String(w.stand||'')>String(o.stand||''))) o=w;
+  return o||{kunden:[]};
+}
+const kundenListe = ()=>(kundenDaten().kunden||[]).filter(k=>k && k.kdnr);
+const kundenStand = ()=>kundenDaten().stand||'';
+function findKunde(nr){
+  nr=String(nr||'').trim(); if(!nr) return null;
+  const k=kundenListe().find(x=>String(x.kdnr).trim()===nr);
+  if(k) return {quelle:'Kundenliste', k};
+  const b=list.filter(x=>x.id!==(cur&&cur.id) && String(x.kdnr||'').trim()===nr).sort((a,c)=>String(c.datum).localeCompare(String(a.datum)))[0];
+  return b ? {quelle:'letzte Begehung', b} : null;
+}
+function applyKunde(nr, still){
+  const f=findKunde(nr);
+  if(!f){ if(!still) alert('Kundennummer „'+nr+'“ nicht gefunden.\n\nKundenliste am Laptop neu erstellen (Kundenliste_erstellen) und hier laden – oder Daten von Hand eintragen.'); return; }
+  const filled=['kunde','objekt','teilnehmer','emailKunde','personen','objektInfo'].some(k=>String(cur[k]||'').trim());
+  if(filled && !confirm('Kundendaten aus der '+f.quelle+' übernehmen?\nBereits eingetragene Kundendaten werden ersetzt.')) return;
+  if(f.k){ const k=f.k;
+    cur.kdnr=String(k.kdnr); cur.kunde=k.firma||''; cur.objekt=k.anschrift||'';
+    const ap=(k.ansprechpartner||[]).filter(p=>p.name);
+    cur.teilnehmer=ap.map(p=>p.name+(p.funktion?', '+p.funktion:'')).join('\n');
+    cur.emailKunde=(ap.find(p=>p.mail)||{}).mail||k.mail||'';
+    const pl=ap.map(p=>p.name+(p.mail?'; '+p.mail:'')); const alt=lines(cur.personen).filter(l=>!pl.some(x=>x.split(';')[0].trim().toLowerCase()===l.split(/[;,]/)[0].trim().toLowerCase()));
+    cur.personen=pl.concat(alt).join('\n');
+    cur.objektInfo=(k.objekt||[]).filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n');
+  } else { const b=f.b;
+    ['kunde','objekt','teilnehmer','emailKunde','personen','raeume','extraChecks','objektInfo'].forEach(x=>{ if(b[x]) cur[x]=b[x]; });
+    cur.kdnr=String(nr);
+  }
+  logIt('Kundendaten zu Nr. '+nr+' aus '+f.quelle+' übernommen'); markChange(); flushSave(); render(true); toast('Kundendaten eingetragen');
+}
+async function importKundenliste(o){
+  if(!Array.isArray(o.kunden)) throw new Error('Kundenliste ist leer oder beschädigt.');
+  localStorage.setItem('wb_kundenliste', JSON.stringify(o));
+  alert('Kundenliste geladen: '+o.kunden.length+' Kunden'+(o.stand?' (Stand '+o.stand+')':'')+'.\n\nIn einer Begehung jetzt einfach die Kundennummer eingeben.');
+  render();
+}
+if(location.protocol==='file:'){ const s=document.createElement('script'); s.src='kundenliste.js'; s.onload=()=>{ if(typeof view!=='undefined' && view==='list') render(); }; s.onerror=()=>{}; document.head.appendChild(s); }
+
 async function importFile(file){
   try{
     let o = JSON.parse(await file.text());
+    if(o.app==='weinand-kundenliste') return importKundenliste(o);
     if(o.app!=='weinand-begehung') throw new Error('Das ist keine Begehungs-Sicherung.');
     if(o.enc){
       const pw = await pwDialog('Passwort eingeben','Diese Sicherung ist mit einem Passwort geschützt.', false);
@@ -1080,7 +1132,7 @@ async function openB(id){
 async function newFromKunde(id){
   const src = list.find(x=>x.id===id); if(!src) return;
   const n = newBegehung();
-  ['kunde','objekt','kdnr','teilnehmer','emailKunde','raeume','personen','extraChecks','durch'].forEach(k=>n[k]=src[k]||n[k]);
+  ['kunde','objekt','kdnr','teilnehmer','emailKunde','raeume','personen','extraChecks','durch','objektInfo'].forEach(k=>n[k]=src[k]||n[k]);
   n.log.push({t:nowStamp(), x:'Stammdaten übernommen aus '+src.nr+' vom '+fmtD(src.datum)});
   cur=n; fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
   toast('Stammdaten von „'+src.kunde+'“ übernommen');
@@ -1112,6 +1164,7 @@ document.addEventListener('click', async e=>{
     case 'mail': mailMangel(); break;
     case 'mailK': mailKunde(); break;
     case 'tb': applyTB(i, b.dataset.v); break;
+    case 'kdHol': { const v=(document.getElementById('kdnrIn')||{}).value||cur.kdnr; applyKunde(v); break; }
     case 'restIO': {
       const offen=[]; allChecks(cur).forEach(g=>g[1].forEach(p=>{ if(!(cur.checks[p[2]]||{}).s) offen.push(p[2]); }));
       if(!offen.length || !confirm(offen.length+' noch nicht bewertete Punkte auf „i. O.“ setzen?\n\nNur machen, wenn du diese Punkte wirklich geprüft hast.')) break;
@@ -1170,6 +1223,7 @@ document.addEventListener('change', async e=>{
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
   if(t.tagName==='SELECT' && t.dataset.f){ cur[t.dataset.f]=t.value; scheduleSave(); }
+  if(t.id==='kdnrIn' && !locked() && t.value.trim() && findKunde(t.value) && !String(cur.kunde||'').trim()) applyKunde(t.value, true);
   if(t.type==='date' && t.dataset.m!=null && t.dataset.f==='frist'){ const m=cur.maengel[+t.dataset.m]; logIt('Nr. '+m.nr+': Frist auf '+fmtD(t.value)+' gesetzt'); }
 });
 document.addEventListener('input', e=>{
