@@ -118,7 +118,16 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .report .kpi div{border:1px solid #999;padding:6px;text-align:center}
 .report .kpi b{display:block;font-size:18px}
 .report .draft{color:#C1272D;font-weight:700;border:2px solid #C1272D;padding:6px;text-align:center;margin-bottom:10px}
-@media (max-width:560px){.row2{grid-template-columns:1fr}.report{padding:14px}.report .ph{grid-template-columns:1fr}.report .kpi{grid-template-columns:repeat(2,1fr)}}
+.card .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.card .kpi div{border:1px solid #ccc;border-radius:10px;padding:6px;text-align:center;font-size:13px}
+.card .kpi b{display:block;font-size:20px}
+.planbox{position:relative;margin-top:10px;line-height:0}
+.planbox img{width:100%;display:block;border:1px solid #ccc}
+.mk{position:absolute;transform:translate(-50%,-50%);line-height:1;font:700 13px Arial;color:#fff;padding:4px 6px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer;-webkit-print-color-adjust:exact;print-color-adjust:exact;white-space:nowrap}
+.mkM{background:#e07000;border-radius:50%;min-width:24px;text-align:center}
+.mkL{background:#C1272D;border-radius:4px}
+.report .planbox img{max-height:none}
+.report table.lt td,.report table.lt th{font-size:10.5px;padding:3px 4px}@media (max-width:560px){.card .kpi{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}.report{padding:14px}.report .ph{grid-template-columns:1fr}.report .kpi{grid-template-columns:repeat(2,1fr)}}
 @media print{
   body{background:#fff}
   .noprint,.bar,.tabs,#toast,#saveErr{display:none!important}
@@ -138,9 +147,10 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="impIn" hidden>
+<input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.1';
+const APPVER = '2.2';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -295,6 +305,8 @@ function personen(b){return lines(b&&b.personen).map(l=>{const p=l.split(/[;,]/)
 function mailOf(name){const p=personen(cur).find(x=>x.name&&name&&x.name.toLowerCase()===String(name).trim().toLowerCase());return p?p.mail:''}
 const isMangel = m=>m.prio!=='H';
 const overdue = m=>isMangel(m) && m.status!=='geprueft' && m.frist && m.frist < today();
+/* alle Bild-IDs einer Begehung (Mängelfotos + Pläne) */
+function fids(b){ const a=[]; (b.maengel||[]).forEach(m=>['altFotos','fotos','nachweisFotos'].forEach(k=>(m[k]||[]).forEach(id=>a.push(id)))); (b.plaene||[]).forEach(p=>a.push(p.id)); return a; }
 function newNr(d){return 'BB-'+isoDate(d).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
 
 /* ================= Zustand ================= */
@@ -393,6 +405,7 @@ function render(keepScroll){
   else if(view==='edit') app.innerHTML = vEdit();
   else if(view==='report') app.innerHTML = vReport();
   else if(view==='mblatt') app.innerHTML = vMBlatt();
+  else if(view==='lliste') app.innerHTML = vLListe();
   if(view==='edit' && tab==='abschluss') initSigs();
   if(view==='list') showUsage();
   window.scrollTo(0, keepScroll ? y : 0);
@@ -461,10 +474,11 @@ function vEdit(){
   if(tab==='angaben') body = vAngaben();
   else if(tab==='pruef') body = vPruef();
   else if(tab==='maengel') body = vMaengel();
+  else if(tab==='anlagen') body = vAnlagen();
   else body = vAbschluss();
   return `<div class="bar"><button data-a="home">← Liste</button><h1>${esc(cur.kunde||'Neue Begehung')}</h1><span id="saveSt">${saveError?'⚠ NICHT gespeichert':''}</span><button data-a="report">📄 Bericht</button></div>
-  <div class="tabs">${t('angaben','1 Angaben')}${t('pruef','2 Prüfen')}${t('maengel','3 Mängel ('+n+')')}${t('abschluss','4 Abschluss')}</div>
-  <main>${memMode?'<div class="errbox">⚠ Kein dauerhafter Speicher – am Ende unbedingt „Sicherung speichern“!</div>':''}${locked()?`<div class="lockinfo">🔒 Version ${cur.version} abgeschlossen am ${esc(cur.lockedAt)} – nicht mehr änderbar. Korrekturen nur als neue Version (Reiter 4).</div>`:''}${body}</main>`;
+  <div class="tabs">${t('angaben','1 Angaben')}${t('pruef','2 Prüfen')}${t('maengel','3 Mängel ('+n+')')}${t('anlagen','4 Löscher & Pläne')}${t('abschluss','5 Abschluss')}</div>
+  <main>${memMode?'<div class="errbox">⚠ Kein dauerhafter Speicher – am Ende unbedingt „Sicherung speichern“!</div>':''}${locked()?`<div class="lockinfo">🔒 Version ${cur.version} abgeschlossen am ${esc(cur.lockedAt)} – nicht mehr änderbar. Korrekturen nur als neue Version (Reiter 5).</div>`:''}${body}</main>`;
 }
 const dis = ()=>locked()?'disabled':'';
 function fld(label,f,type,extra){
@@ -687,6 +701,8 @@ function vReport(){
    <table><thead><tr><td colspan="7" class="small">Priorität: ${PRIO.A.long} · ${PRIO.B.long} · ${PRIO.C.long} · ${PRIO.H.long}. Fristen sind nach der konkreten Gefährdung festgelegt.</td></tr>
    <tr><th class="c">Nr.</th><th>Ort</th><th>Mangel / Hinweis</th><th class="c">Prio</th><th>Maßnahme / verantwortlich</th><th>Frist</th><th>Stand</th></tr></thead>${mrows}</table>
    ${hist}
+   ${(b.loescher||[]).length?'<h4>FEUERLÖSCHER (ASR A2.2)</h4>'+lTabelle(b):''}
+   ${planReport(b)}
    ${fn?`<h4>FOTODOKUMENTATION</h4><div class="ph">${figs}</div><p class="small">Der eingeblendete Zeitstempel zeigt den Zeitpunkt der Erfassung in der App. Die unveränderten Originalfotos werden gesondert aufbewahrt.</p>`:''}
    <h4 class="avoid">NÄCHSTE SCHRITTE</h4>
    <table class="avoid"><tr><td class="k">Nachbegehung bis</td><td>${esc(fmtD(b.nachbegehung))}</td></tr><tr><td class="k">Nächste Jahresbegehung</td><td>${esc(fmtD(b.jahresbegehung))}</td></tr></table>
@@ -774,7 +790,7 @@ function mailKunde(){
 function doPrint(){
   const old = document.title;
   const isM = view==='mblatt';
-  const name = ((isM?'Maengelmitteilung_Nr'+cur.maengel[mIdx].nr+'_':'Begehungsbericht_')+(cur.kunde||'Kunde')+'_'+cur.datum+'_'+cur.nr+'_V'+cur.version).replace(/[^\wäöüÄÖÜß.-]+/g,'_');
+  const name = ((isM?'Maengelmitteilung_Nr'+cur.maengel[mIdx].nr+'_':view==='lliste'?'Feuerloescherliste_':'Begehungsbericht_')+(cur.kunde||'Kunde')+'_'+cur.datum+'_'+cur.nr+'_V'+cur.version).replace(/[^\wäöüÄÖÜß.-]+/g,'_');
   const foot = (FIRMA+' · '+cur.nr+' · Version '+cur.version+(cur.locked?'':' · ENTWURF')).replace(/"/g,'');
   $('#pageFoot').textContent = `@page{@bottom-left{content:"${foot}";font-size:8pt;color:#70665C;font-family:Arial}}`;
   document.title = name;
@@ -914,7 +930,8 @@ async function calcHash(b){
   try{
     if(!(window.crypto && crypto.subtle)) return '';
     const c = {}; ['nr','version','vorgaenger','kunde','objekt','kdnr','datum','uhrzeit','anlass','teilnehmer','durch','checks','maengel','historie','ergebnis','zusammenfassung','nachbegehung','jahresbegehung','sigBsb','sigKunde','nameKunde','lockedAt'].forEach(k=>c[k]=b[k]);
-    const fotos = []; (b.maengel||[]).forEach(m=>['altFotos','fotos','nachweisFotos'].forEach(k=>(m[k]||[]).forEach(id=>fotos.push(fotoCache[id]||''))));
+    ['objektInfo','flaechen','loescher','plaene'].forEach(k=>{ const v=b[k]; if(v && (!Array.isArray(v) || v.length)) c[k]=v; });
+    const fotos = fids(b).map(id=>fotoCache[id]||'');
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(c)+fotos.join('|')));
     return [...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('');
   }catch(e){ return ''; }
@@ -945,7 +962,7 @@ function download(name, text){
 }
 async function exportCur(reason){
   if(!(await flushSave())){ alert('Achtung: Speichern im Gerät ist fehlgeschlagen. Die Sicherung wird trotzdem erstellt.'); }
-  const fotos = {}; cur.maengel.forEach(m=>['altFotos','fotos','nachweisFotos'].forEach(k=>m[k].forEach(id=>{ if(fotoCache[id]) fotos[id]=fotoCache[id]; })));
+  const fotos = {}; fids(cur).forEach(id=>{ if(fotoCache[id]) fotos[id]=fotoCache[id]; });
   const nFotos = Object.keys(fotos).length;
   const name = ('Begehung_'+(cur.kunde||'Kunde')+'_'+cur.datum+'_V'+cur.version+(reason==='archiv'?'_ARCHIV':'')).replace(/[^\wäöüÄÖÜß.-]+/g,'_')+'.json';
   cur.lastExport = Date.now();
@@ -985,7 +1002,7 @@ async function exportAll(){
   await flushSave();
   const all = (await dbAll('begehungen')).map(migrate);
   const fotos = {};
-  for(const b of all) for(const m of b.maengel) for(const k of ['altFotos','fotos','nachweisFotos']) for(const id of m[k]){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
+  for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
   const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos});
@@ -1005,7 +1022,7 @@ async function importMulti(o){
     const ex = await dbGet('begehungen', b.id);
     if(ex && ((ex.updated||0) >= (b.updated||0) || (ex.locked && !b.locked))){ skip++; continue; }
     if(b.locked && b.hash){ const save=fotoCache; fotoCache=fotos; const h=await calcHash(b); fotoCache=save; if(h && h!==b.hash) hashBad.push(b.kunde+' ('+b.nr+')'); }
-    for(const m of b.maengel) for(const k of ['altFotos','fotos','nachweisFotos']) for(const id of m[k]) if(fotos[id]) await dbPut('fotos',{id,data:fotos[id]});
+    for(const id of fids(b)) if(fotos[id]) await dbPut('fotos',{id,data:fotos[id]});
     b.lastExport = b.updated; b.log.push({t:nowStamp(), x:'Aus Gesamtsicherung geladen'});
     await dbPut('begehungen', b); ex?upd++:neu++;
   }
@@ -1069,7 +1086,7 @@ async function importFile(file){
     if(!validShape(b)) throw new Error('Die Datei ist unvollständig oder beschädigt.');
     migrate(b);
     const fotos = o.fotos||{};
-    let fehlt = 0; b.maengel.forEach(m=>['altFotos','fotos','nachweisFotos'].forEach(k=>m[k].forEach(id=>{ if(!fotos[id]) fehlt++; })));
+    let fehlt = 0; fids(b).forEach(id=>{ if(!fotos[id]) fehlt++; });
     if(fehlt && !confirm(fehlt+' Foto(s) fehlen in der Sicherung. Trotzdem laden?')) return;
     if(o.anzahlFotos!=null && o.anzahlFotos!==Object.keys(fotos).length && !confirm('Die Fotoanzahl stimmt nicht mit der Sicherung überein. Trotzdem laden?')) return;
     const exists = await dbGet('begehungen', b.id);
@@ -1089,6 +1106,7 @@ async function importFile(file){
     list = (await dbAll('begehungen')).map(migrate); render(); toast('Sicherung geladen ✓');
   }catch(e){ alert('Die Datei konnte nicht geladen werden:\n'+e.message); }
 }
+$('#planIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) addPlan(f).finally(()=>e.target.value=''); });
 $('#impIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) importFile(f).finally(()=>e.target.value=''); });
 
 /* ================= Kopien: neue Version / Nachbegehung ================= */
@@ -1099,6 +1117,7 @@ async function newVersion(){
   Object.assign(n,{id:uid(), version:alt.version+1, vorgaenger:alt.nr+' Version '+alt.version+' vom '+alt.lockedAt, sigBsb:'', sigKunde:'', sigChg:false, locked:false, lockedAt:'', hash:'', lastExport:0, created:Date.now(),
     log:[...alt.log, {t:nowStamp(), x:'Version '+(alt.version+1)+' als Korrektur angelegt – Version '+alt.version+' (Prüfsumme '+(alt.hash||'').slice(0,16)+') bleibt unverändert'}]});
   for(const m of n.maengel){ m.altFotos = await dupFotos(m.altFotos); m.fotos = await dupFotos(m.fotos); m.nachweisFotos = await dupFotos(m.nachweisFotos); }
+  for(const p of (n.plaene||[])){ const d = await dupFotos([p.id]); if(d[0]) p.id = d[0]; }
   cur = n; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render(); toast('Version '+n.version+' angelegt');
 }
 async function copyNB(){
@@ -1120,13 +1139,144 @@ async function copyNB(){
     c.erfasst = m.erfasst; n.maengel.push(c);
   }
   n.nextNr = nr;
+  await uebernehmeAnlagen(alt, n);
   cur=n; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='maengel'; render(); toast('Nachbegehung angelegt – offene Mängel prüfen');
+}
+
+/* ================= Feuerlöscher (ASR A2.2) ================= */
+const LE_TAB = {'5A':1,'8A':2,'13A':4,'21A':6,'27A':9,'34A':10,'43A':12,'55A':15,'21B':1,'34B':2,'55B':3,'70B':4,'89B':5,'113B':6,'144B':9,'183B':12,'233B':15};
+const MITTEL = ['Pulver ABC','Schaum','Wasser','Fettbrand (F)','CO₂','Sonstiges'];
+function leBedarf(m2){ m2=+m2||0; if(m2<=0) return 0; const t=[[50,6],[100,9],[200,12],[300,15],[400,18],[500,21],[600,24],[700,27],[800,30],[900,33],[1000,36]]; for(const [a,le] of t) if(m2<=a) return le; return 36+Math.ceil((m2-1000)/250)*6; }
+function addMonths(ym,n){ if(!/^\d{4}-\d{2}$/.test(ym||'')) return ''; let [y,m]=ym.split('-').map(Number); m+=n; y+=Math.floor((m-1)/12); m=((m-1)%12)+1; return y+'-'+pad(m); }
+const fmtYM = ym=>/^\d{4}-\d{2}$/.test(ym||'')?ym.slice(5)+'/'+ym.slice(0,4):'';
+const naechste = l=>addMonths(l.letzte,24);
+const lUeber = l=>{ const n=naechste(l); return !!n && n < today().slice(0,7); };
+const lLE = l=>LE_TAB[l.rating]||0;
+function flaechenListe(b){ return lines(b.flaechen).map(z=>{ const m=z.match(/^(.*?)[:=]?\s*(\d+[.,]?\d*)\s*(m²|m2|qm)?\s*$/i); return m?{g:(m[1]||'').trim().replace(/[:=]$/,'').trim(), m2:parseFloat(m[2].replace(',','.'))}:null; }).filter(Boolean); }
+function leAuswertung(b){
+  const L=b.loescher||[], fl=flaechenListe(b); const sum=L.reduce((s,l)=>s+lLE(l),0);
+  const rows=fl.map(f=>{ const ist=L.filter(l=>f.g && (l.geschoss||'').trim().toLowerCase()===f.g.toLowerCase()).reduce((s,l)=>s+lLE(l),0); return {g:f.g||'gesamt', m2:f.m2, soll:leBedarf(f.m2), ist: f.g?ist:sum}; });
+  return {sum, rows, soll:rows.reduce((s,r)=>s+r.soll,0)};
+}
+function neuerLoescher(){
+  const L=cur.loescher=cur.loescher||[]; const v=L[L.length-1]||{};
+  const nr='F-'+pad(L.reduce((mx,l)=>Math.max(mx, parseInt(String(l.nr).replace(/\D/g,''))||0),0)+1);
+  L.push({id:uid(), nr, geschoss:v.geschoss||'', standort:'', mittel:v.mittel||'Pulver ABC', inhalt:v.inhalt||'6 kg', rating:v.rating||'', hersteller:'', letzte:v.letzte||'', schild:'', zustand:'', bem:''});
+  logIt('Feuerlöscher '+nr+' angelegt'); markChange(); flushSave(); render(true);
+  setTimeout(()=>{ const e=document.getElementById('l'+(L.length-1)); if(e) e.scrollIntoView({block:'start'}); },60);
+}
+function vLoescher(){
+  const L=cur.loescher||[], a=leAuswertung(cur), raeume=lines(cur.raeume);
+  const ue=L.filter(lUeber).length, mg=L.filter(l=>l.zustand==='mangel'||l.schild==='nein').length;
+  const ch=(i,f,v,lab)=>`<button class="chip ${L[i][f]===v?'on':''}" data-a="lchip" data-i="${i}" data-f="${f}" data-v="${v}" ${dis()}>${lab}</button>`;
+  const ratOpts=l=>`<option value="">– wählen –</option>`+Object.keys(LE_TAB).map(r=>`<option value="${r}" ${l.rating===r?'selected':''}>${r} = ${LE_TAB[r]} LE</option>`).join('');
+  let h=`<div class="card"><h2 style="margin-top:0">🧯 Feuerlöscher (ASR A2.2)</h2>
+   <p class="muted">Nummer am Gerät anbringen (F-01, F-02 …). Prüfdatum von der Plakette – Prüfung alle 2 Jahre (DIN 14406-4). Löschvermögen steht auf dem Gerät (z. B. 43A 233B) – daraus rechnet die App die Löschmitteleinheiten (LE).</p>
+   ${fld('Grundfläche je Geschoss / Bereich – pro Zeile „Geschoss: m²“ (für den LE-Bedarf)','flaechen','area','rows="3" placeholder="EG: 500\nOG: 500"')}
+   <div class="kpi" style="margin-top:8px"><div><b>${L.length}</b>Löscher</div><div><b>${a.sum}</b>LE vorhanden</div><div><b>${a.soll||'–'}</b>LE Bedarf</div><div><b style="color:${ue?'#C1272D':'inherit'}">${ue}</b>Prüfung fällig</div></div>
+   ${a.rows.map(r=>`<p class="small" style="margin:4px 0">${esc(r.g)} (${r.m2} m²): Bedarf ${r.soll} LE, vorhanden ${r.ist} LE ${r.ist>=r.soll?'<b style="color:#1d7a34">✓ ausreichend</b>':'<b style="color:#C1272D">✗ zu wenig</b>'}</p>`).join('')}
+   <p class="small muted" style="margin:4px 0 0">Bedarf = Grundausstattung bei normaler Brandgefährdung (ASR A2.2 Tab. 2). Bei erhöhter Brandgefährdung zusätzliche Maßnahmen nach Gefährdungsbeurteilung.${mg?' · <b>'+mg+' Löscher mit Mangel/Kennzeichnung</b>':''}</p>
+  </div>`;
+  L.forEach((l,i)=>{
+    const n=naechste(l), u=lUeber(l);
+    h+=`<div class="card" id="l${i}" style="${u||l.zustand==='mangel'?'border-left:5px solid #C1272D':''}">
+     <div class="row2"><label class="f"><span>Nr.</span><input type="text" data-l="${i}" data-lf="nr" value="${esc(l.nr)}" ${dis()}></label><label class="f"><span>Geschoss</span><input type="text" data-l="${i}" data-lf="geschoss" value="${esc(l.geschoss)}" placeholder="EG" ${dis()}></label></div>
+     <label class="f"><span>Standort / Raum</span><input type="text" data-l="${i}" data-lf="standort" value="${esc(l.standort)}" list="raumList" ${dis()}></label>
+     <div class="row2"><label class="f"><span>Löschmittel</span><select data-l="${i}" data-lf="mittel" ${dis()}>${MITTEL.map(m=>`<option ${l.mittel===m?'selected':''}>${m}</option>`).join('')}</select></label><label class="f"><span>Inhalt (kg / l)</span><input type="text" data-l="${i}" data-lf="inhalt" value="${esc(l.inhalt)}" ${dis()}></label></div>
+     <div class="row2"><label class="f"><span>Löschvermögen → LE</span><select data-l="${i}" data-lf="rating" ${dis()}>${ratOpts(l)}</select></label><label class="f"><span>Hersteller / Baujahr</span><input type="text" data-l="${i}" data-lf="hersteller" value="${esc(l.hersteller)}" ${dis()}></label></div>
+     <div class="row2"><label class="f"><span>Letzte Prüfung (Plakette)</span><input type="month" data-l="${i}" data-lf="letzte" value="${esc(l.letzte)}" ${dis()}></label><div class="f"><span>Nächste Prüfung</span><div style="padding:10px 0;font-weight:700;color:${u?'#C1272D':'inherit'}">${n?fmtYM(n)+(u?' – überfällig!':''):'–'}</div></div></div>
+     <div class="f"><span>Schild vorhanden + frei zugänglich</span><div class="chips">${ch(i,'schild','ja','✓ ja')}${ch(i,'schild','nein','✗ nein')}</div></div>
+     <div class="f"><span>Zustand</span><div class="chips">${ch(i,'zustand','io','✓ i. O.')}${ch(i,'zustand','mangel','✗ Mangel')}</div></div>
+     <label class="f"><span>Bemerkung</span><input type="text" data-l="${i}" data-lf="bem" value="${esc(l.bem)}" placeholder="z. B. Plombe fehlt, verstellt, Halterung lose" ${dis()}></label>
+     ${locked()?'':`<div class="btns"><button class="btn" data-a="lMangel" data-i="${i}" style="flex:1">→ als Mangel erfassen</button><button class="btn warn" data-a="lDel" data-i="${i}" style="flex:1">Löschen</button></div>`}
+    </div>`;
+  });
+  h+=`<datalist id="raumList">${raeume.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`;
+  if(!locked()) h+=`<button class="btn main big" data-a="lAdd">＋ Feuerlöscher hinzufügen</button>`;
+  if(L.length) h+=`<button class="btn big" data-a="lListe">🖨 Feuerlöscher-Liste drucken / PDF</button>`;
+  return h;
+}
+function lTabelle(b){
+  const L=b.loescher||[]; if(!L.length) return '';
+  const a=leAuswertung(b);
+  const rows=L.map(l=>{ const n=naechste(l), u=lUeber(l); return `<tr><td class="c"><b>${esc(l.nr)}</b></td><td>${esc(l.geschoss)}</td><td>${esc(l.standort)}</td><td>${esc(l.mittel)}</td><td class="c">${esc(l.inhalt)}</td><td class="c">${esc(l.rating)}${lLE(l)?'<br>'+lLE(l)+' LE':''}</td><td>${esc(l.hersteller)}</td><td class="c">${fmtYM(l.letzte)}</td><td class="c" style="${u?'color:#C1272D;font-weight:700':''}">${fmtYM(n)}${u?'<br>überfällig':''}</td><td class="c">${l.schild==='ja'?'✓':l.schild==='nein'?'✗':''}</td><td>${l.zustand==='io'?'i. O.':l.zustand==='mangel'?'<b>Mangel</b>':''}${l.bem?(l.zustand?' – ':'')+esc(l.bem):''}</td></tr>`; }).join('');
+  return `<table class="lt"><thead><tr><th class="c">Nr.</th><th>Geschoss</th><th>Standort</th><th>Löschmittel</th><th class="c">Inhalt</th><th class="c">Lösch-<br>vermögen</th><th>Hersteller / Bj.</th><th class="c">Letzte<br>Prüfung</th><th class="c">Nächste<br>Prüfung</th><th class="c">Schild /<br>frei</th><th>Zustand / Bemerkung</th></tr></thead>${rows}</table>
+   <p class="small" style="margin:6px 0 0"><b>Summe Löschmitteleinheiten: ${a.sum} LE</b>${a.rows.length?' · '+a.rows.map(r=>`${esc(r.g)} (${r.m2} m²): Bedarf ${r.soll} LE, vorhanden ${r.ist} LE – ${r.ist>=r.soll?'ausreichend':'<b>nicht ausreichend</b>'}`).join(' · '):''}<br>Bedarf nach ASR A2.2 (Grundausstattung, normale Brandgefährdung). Prüfung der Feuerlöscher durch Sachkundige spätestens alle 2 Jahre (DIN 14406-4).</p>`;
+}
+function vLListe(){
+  return `<div class="bar noprint"><button data-a="back">← Zurück</button><h1>Feuerlöscher-Liste</h1></div>
+  <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>
+  <div class="report">
+   ${kopf('Feuerlöscher-Liste','Bestandsaufnahme nach ASR A2.2 · '+esc(cur.kunde)+(cur.objekt?', '+esc(cur.objekt):''),'Bericht-Nr. '+esc(cur.nr)+'<br>'+esc(fmtD(cur.datum)))}
+   ${lTabelle(cur)}
+   <p style="margin-top:18px">${esc(fmtD(cur.datum))}, ${esc(cur.durch)}</p>
+   ${FUSS}
+  </div>`;
+}
+
+/* ================= Pläne ================= */
+let planSel = '';   // was beim Antippen markiert wird: 'm:<mangelId>' oder 'l:<loescherId>'
+async function processPlan(file){
+  const url=URL.createObjectURL(file);
+  try{ const img=await loadImg(url); const max=2400; let w=img.naturalWidth,h=img.naturalHeight; const f=Math.min(1,max/Math.max(w,h)); w=Math.round(w*f); h=Math.round(h*f);
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h); return c.toDataURL('image/jpeg',0.85);
+  } finally{ URL.revokeObjectURL(url); }
+}
+async function addPlan(file){
+  if(!file) return;
+  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){ alert('PDF-Dateien kann die App nicht direkt einlesen.\n\nSo geht es: Den Plan am Laptop öffnen und als Bild speichern (z. B. mit dem Snipping-Tool: Windows-Taste + Umschalt + S), oder den ausgedruckten Plan einfach fotografieren.'); return; }
+  toast('Plan wird gespeichert …');
+  try{ const data=await processPlan(file); const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data;
+    cur.plaene=cur.plaene||[]; cur.plaene.push({id, titel:(file.name||'Plan').replace(/\.[^.]+$/,''), marker:[]});
+    markChange(); logIt('Plan „'+cur.plaene[cur.plaene.length-1].titel+'“ eingefügt'); await flushSave(); render(true); toast('Plan eingefügt ✓');
+  }catch(e){ toast('Plan konnte nicht gespeichert werden!',4000); }
+}
+function markerLabel(mk, b){
+  b=b||cur;
+  if(mk.t==='m'){ const m=(b.maengel||[]).find(x=>x.id===mk.ref); return m?{txt:String(m.nr), cls:'mkM', tip:'Mangel Nr. '+m.nr+': '+(m.text||'')}:null; }
+  const l=(b.loescher||[]).find(x=>x.id===mk.ref); return l?{txt:l.nr, cls:'mkL', tip:'Feuerlöscher'+(l.standort?' – '+l.standort:'')}:null;
+}
+function planBild(p, b, edit){
+  const mk=(p.marker||[]).map((m,k)=>{ const lb=markerLabel(m,b); return lb?`<span class="mk ${lb.cls}" style="left:${m.x}%;top:${m.y}%" ${edit?`data-a="mkDel" data-p="${(b.plaene||[]).indexOf(p)}" data-k="${k}"`:''} title="${esc(lb.tip)}">${esc(lb.txt)}</span>`:''; }).join('');
+  return `<div class="planbox">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" ${edit?`data-a="planTap" data-p="${(b.plaene||[]).indexOf(p)}"`:''} alt="Plan">`:'<p class="muted">Bild fehlt</p>'}${mk}</div>`;
+}
+function planLegende(p, b){
+  const it=(p.marker||[]).map(m=>markerLabel(m,b)).filter(Boolean);
+  return it.length?`<p class="small" style="margin:4px 0 12px">${it.map(x=>`<b>${esc(x.txt)}</b> ${esc(x.tip.replace(/^Mangel Nr\. \d+: /,'').slice(0,70))}`).join(' · ')}</p>`:'';
+}
+function vPlaene(){
+  const P=cur.plaene||[];
+  const opts=`<option value="">– nichts (nur ansehen) –</option>`+
+    (cur.maengel.length?'<optgroup label="Mängel">'+cur.maengel.map(m=>`<option value="m:${m.id}" ${planSel==='m:'+m.id?'selected':''}>Nr. ${m.nr} – ${esc((m.text||'').slice(0,40))}</option>`).join('')+'</optgroup>':'')+
+    ((cur.loescher||[]).length?'<optgroup label="Feuerlöscher">'+cur.loescher.map(l=>`<option value="l:${l.id}" ${planSel==='l:'+l.id?'selected':''}>${esc(l.nr)} – ${esc(l.standort||'')}</option>`).join('')+'</optgroup>':'');
+  let h=`<div class="card"><h2 style="margin-top:0">🗺 Pläne</h2>
+   <p class="muted">Grundriss oder Flucht- und Rettungsplan als Bild einfügen (Foto oder Bilddatei). Dann oben auswählen, was markiert werden soll, und auf die Stelle im Plan tippen. Markierung antippen = entfernen.</p>
+   ${locked()?'':`<button class="btn main" data-a="planAdd">＋ Plan einfügen</button>
+   <label class="f" style="margin-top:10px"><span>Beim Antippen markieren:</span><select id="planSel" ${dis()}>${opts}</select></label>`}
+  </div>`;
+  P.forEach((p,i)=>{
+    h+=`<div class="card"><div style="display:flex;gap:8px;align-items:center"><input type="text" data-p="${i}" data-pf="titel" value="${esc(p.titel)}" style="flex:1" ${dis()}>${locked()?'':`<button class="btn warn" data-a="planDel" data-i="${i}" style="width:auto;margin:0">Löschen</button>`}</div>
+     ${planBild(p, cur, !locked())}${planLegende(p, cur)}</div>`;
+  });
+  return h;
+}
+function vAnlagen(){ return vLoescher() + vPlaene() + `<button class="btn main big" data-a="tab" data-t="abschluss">Weiter: Abschluss →</button>`; }
+function planReport(b){
+  const P=(b.plaene||[]).filter(p=>fotoCache[p.id]); if(!P.length) return '';
+  return `<h4>PLÄNE</h4>`+P.map(p=>`<div class="avoid"><p style="margin:8px 0 4px"><b>${esc(p.titel)}</b></p>${planBild(p,b,false)}${planLegende(p,b)}</div>`).join('');
+}
+/* Feuerlöscher/Pläne in neue Begehung übernehmen (Zustand neu prüfen) */
+async function uebernehmeAnlagen(src, n){
+  if((src.loescher||[]).length){ n.loescher = src.loescher.map(l=>Object.assign({}, l, {id:uid(), zustand:'', schild:'', bem:''})); n.flaechen = src.flaechen||''; }
+  n.plaene = [];
+  for(const p of (src.plaene||[])){ let data=fotoCache[p.id]; if(!data){ const f=await dbGet('fotos',p.id); data=f&&f.data; } if(!data) continue; const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; n.plaene.push({id, titel:p.titel, marker:[]}); }
+  if(n.loescher||n.plaene.length) n.log.push({t:nowStamp(), x:'Feuerlöscherliste ('+((n.loescher||[]).length)+') und Pläne ('+n.plaene.length+') übernommen – Zustand neu prüfen'});
 }
 
 /* ================= Aktionen ================= */
 async function openB(id){
   cur = migrate(await dbGet('begehungen', id)); fotoCache = {};
-  for(const m of cur.maengel) for(const k of ['altFotos','fotos','nachweisFotos']) for(const fid of m[k]){ const f=await dbGet('fotos',fid); if(f) fotoCache[fid]=f.data; }
+  for(const fid of fids(cur)){ const f=await dbGet('fotos',fid); if(f) fotoCache[fid]=f.data; }
   view='edit'; tab = cur.locked ? 'abschluss' : 'angaben'; render();
 }
 async function newFromKunde(id){
@@ -1134,6 +1284,7 @@ async function newFromKunde(id){
   const n = newBegehung();
   ['kunde','objekt','kdnr','teilnehmer','emailKunde','raeume','personen','extraChecks','durch','objektInfo'].forEach(k=>n[k]=src[k]||n[k]);
   n.log.push({t:nowStamp(), x:'Stammdaten übernommen aus '+src.nr+' vom '+fmtD(src.datum)});
+  await uebernehmeAnlagen(src, n);
   cur=n; fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
   toast('Stammdaten von „'+src.kunde+'“ übernommen');
 }
@@ -1164,6 +1315,30 @@ document.addEventListener('click', async e=>{
     case 'mail': mailMangel(); break;
     case 'mailK': mailKunde(); break;
     case 'tb': applyTB(i, b.dataset.v); break;
+    case 'lAdd': if(!locked()) neuerLoescher(); break;
+    case 'lchip': { if(locked()) break; const l=cur.loescher[i]; l[b.dataset.f] = l[b.dataset.f]===b.dataset.v ? '' : b.dataset.v; scheduleSave(); render(true); break; }
+    case 'lDel': { const l=cur.loescher[i]; if(!confirm('Feuerlöscher '+l.nr+' aus der Liste löschen?')) break; markChange(); cur.loescher.splice(i,1); (cur.plaene||[]).forEach(p=>p.marker=(p.marker||[]).filter(m=>m.ref!==l.id)); logIt('Feuerlöscher '+l.nr+' gelöscht'); await flushSave(); render(true); break; }
+    case 'lMangel': {
+      const l=cur.loescher[i], u=lUeber(l);
+      const k = u ? 'lo2' : 'lo1';
+      addMangel(k); const m=cur.maengel[cur.maengel.length-1];
+      m.ort=[l.geschoss,l.standort].filter(Boolean).join(', ');
+      m.text='Feuerlöscher '+l.nr+': '+([u?'Prüffrist überschritten (letzte Prüfung '+fmtYM(l.letzte)+')':'', l.schild==='nein'?'Kennzeichnung fehlt bzw. nicht frei zugänglich':'', l.bem].filter(Boolean).join('; ')||'Mangel');
+      m.massnahme = u ? 'Prüfung durch Sachkundigen beauftragen (DIN 14406-4)' : (l.schild==='nein' ? 'Brandschutzzeichen F001 anbringen und Zugang dauerhaft freihalten' : '');
+      await flushSave(); render(true); break; }
+    case 'lListe': await flushSave(); view='lliste'; render(); break;
+    case 'planAdd': $('#planIn').click(); break;
+    case 'planDel': { const p=cur.plaene[i]; if(!confirm('Plan „'+p.titel+'“ mit allen Markierungen löschen?')) break; markChange(); cur.plaene.splice(i,1); await dbDel('fotos',p.id); delete fotoCache[p.id]; logIt('Plan „'+p.titel+'“ gelöscht'); await flushSave(); render(true); break; }
+    case 'planTap': {
+      if(locked()) break;
+      if(!planSel){ toast('Erst oben auswählen, was markiert werden soll'); break; }
+      const r=b.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*1000)/10, y=Math.round((e.clientY-r.top)/r.height*1000)/10;
+      const p=cur.plaene[+b.dataset.p]; const [t,ref]=planSel.split(':');
+      markChange(); p.marker=(p.marker||[]).filter(m=>!(m.t===t&&m.ref===ref)); p.marker.push({t,ref,x,y});
+      const lb=markerLabel({t,ref}); logIt('Plan „'+p.titel+'“: '+(lb?lb.tip.slice(0,50):'')+' markiert'); await flushSave(); render(true); break; }
+    case 'mkDel': {
+      if(locked()) break; const p=cur.plaene[+b.dataset.p], mk=p.marker[+b.dataset.k]; const lb=markerLabel(mk);
+      if(!confirm('Markierung „'+(lb?lb.txt:'')+'“ entfernen?')) break; markChange(); p.marker.splice(+b.dataset.k,1); await flushSave(); render(true); break; }
     case 'kdHol': { const v=(document.getElementById('kdnrIn')||{}).value||cur.kdnr; applyKunde(v); break; }
     case 'restIO': {
       const offen=[]; allChecks(cur).forEach(g=>g[1].forEach(p=>{ if(!(cur.checks[p[2]]||{}).s) offen.push(p[2]); }));
@@ -1213,7 +1388,7 @@ document.addEventListener('click', async e=>{
     case 'origs': downloadOriginals(); break;
     case 'copyNB': copyNB(); break;
     case 'delB': if(confirm('Die ganze Begehung „'+(cur.kunde||'')+'“ (Version '+cur.version+') mit allen Fotos endgültig löschen? Das kann nicht rückgängig gemacht werden.')){
-        for(const m of cur.maengel) for(const k of ['altFotos','fotos','nachweisFotos']) for(const id of m[k]){ await dbDel('fotos',id); try{await dbDel('originale',id);}catch(e){} }
+        for(const id of fids(cur)){ await dbDel('fotos',id); try{await dbDel('originale',id);}catch(e){} }
         await dbDel('begehungen',cur.id); cur=null; list=(await dbAll('begehungen')).map(migrate); view='list'; render(); } break;
   }
 });
@@ -1222,6 +1397,8 @@ document.addEventListener('change', async e=>{
   if(t.dataset.a==='erg'){ markChange(); cur.ergebnis=t.value; logIt('Gesamtergebnis: '+t.value); await flushSave(); render(true); }
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
+  if(t.id==='planSel'){ planSel=t.value; if(planSel) toast('Jetzt auf die Stelle im Plan tippen'); return; }
+  if(t.dataset.l!=null && t.dataset.lf){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; await flushSave(); markChange(); if(t.tagName==='SELECT'||t.type==='month') render(true); return; }
   if(t.tagName==='SELECT' && t.dataset.f){ cur[t.dataset.f]=t.value; scheduleSave(); }
   if(t.id==='kdnrIn' && !locked() && t.value.trim() && findKunde(t.value) && !String(cur.kunde||'').trim()) applyKunde(t.value, true);
   if(t.type==='date' && t.dataset.m!=null && t.dataset.f==='frist'){ const m=cur.maengel[+t.dataset.m]; logIt('Nr. '+m.nr+': Frist auf '+fmtD(t.value)+' gesetzt'); }
@@ -1230,6 +1407,8 @@ document.addEventListener('input', e=>{
   const t = e.target;
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lstItem').forEach(el=>{ el.style.display = !q || el.dataset.such.includes(q) ? '' : 'none'; }); return; }
   if(!cur || locked()) return;
+  if(t.dataset.l!=null && t.dataset.lf){ if(t.tagName!=='SELECT'){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; scheduleSave(); } return; }
+  if(t.dataset.p!=null && t.dataset.pf){ cur.plaene[+t.dataset.p][t.dataset.pf]=t.value; scheduleSave(); return; }
   if(t.dataset.m!=null && t.dataset.f){ cur.maengel[+t.dataset.m][t.dataset.f]=t.value; scheduleSave(); }
   else if(t.dataset.c){ cur.checks[t.dataset.c]=cur.checks[t.dataset.c]||{}; cur.checks[t.dataset.c].n=t.value; scheduleSave(); }
   else if(t.dataset.f && t.tagName!=='SELECT'){ cur[t.dataset.f]=t.value; scheduleSave(t.dataset.f==='nameKunde'); if(t.dataset.f==='kunde'){ const h=document.querySelector('.bar h1'); if(h) h.textContent=t.value||'Neue Begehung'; } }
