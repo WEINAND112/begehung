@@ -136,6 +136,9 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .mk{position:absolute;transform:translate(-50%,-50%);line-height:1;font:700 13px Arial;color:#fff;padding:4px 6px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5);cursor:pointer;-webkit-print-color-adjust:exact;print-color-adjust:exact;white-space:nowrap}
 .mkM{background:#e07000;border-radius:50%;min-width:24px;text-align:center}
 .mkL{background:#C1272D;border-radius:4px}
+.mkO{background:#1d5fa8;border-radius:4px}.mkN{background:#fffbe0;color:#222;border:1px solid #999;border-radius:3px;font-weight:700;font-size:12px}
+.mk.mkZ{padding:0;border:1px solid #fff;width:3.6%;min-width:18px;background:none;box-shadow:0 1px 2px rgba(0,0,0,.5)}.mk.mkZ.mkW{width:6%;border:0;box-shadow:none}
+.zpal{display:flex;flex-wrap:wrap;gap:6px}.zbtn{width:46px;height:46px;padding:3px;border:2px solid #ddd;border-radius:8px;background:#fff;cursor:pointer}.zbtn.on{border-color:#C1272D;box-shadow:0 0 0 3px #f3c5c7}.zbtn.txt{font-weight:700;font-size:16px}
 .report .planbox img{max-height:none}
 .report table.lt td,.report table.lt th{font-size:10.5px;padding:3px 4px}.etik{display:grid;grid-template-columns:repeat(2,1fr);gap:4mm;max-width:190mm;margin:10px auto;background:#fff;padding:4mm}
 .et{display:flex;gap:6px;align-items:center;border:1px dashed #999;padding:3mm;break-inside:avoid;page-break-inside:avoid;font-family:Arial}
@@ -159,10 +162,10 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
-<input type="file" id="planIn" accept="image/*,application/pdf" hidden>
+<input type="file" id="planIn" accept="image/*,application/pdf" hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.5.1';
+const APPVER = '2.6';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -418,6 +421,7 @@ function render(keepScroll){
   if(view==='start') app.innerHTML = vStart();
   else if(view==='kunde') app.innerHTML = vKunde();
   else if(view==='kundeEdit') app.innerHTML = vKundeEdit();
+  else if(view==='kplan') app.innerHTML = vKPlan();
   else if(view==='kunden') app.innerHTML = vKunden();
   else if(view==='offen') app.innerHTML = vOffenSeite();
   else if(view==='list') app.innerHTML = vList();
@@ -432,6 +436,7 @@ function render(keepScroll){
   else if(view==='oliste') app.innerHTML = vOListe();
   if(view==='edit' && tab==='abschluss') initSigs();
   if(view==='list'||view==='start') showUsage();
+  if(view==='kunde'||view==='kplan') kpNachRender();
   window.scrollTo(0, keepScroll ? y : 0);
 }
 async function showUsage(){
@@ -511,6 +516,7 @@ function vKunde(){
     ${artRows||'<p class="muted">Noch keine Prüfobjekte (Türen, Feuerlöscher, Notlicht …).</p>'}
     <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
     ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
+   ${vKPlaeneListe()}
   </main>`;
 }
 function vKunden(){
@@ -544,6 +550,7 @@ async function kundeNeueBegehung(name, kdnr){
   cur=newBegehung(); fotoCache={};
   if(f){ cur.kdnr=kdnr; applyKunde(kdnr,true); } else cur.kunde=nm;
   if(prev){ ['raeume','extraChecks','durch'].forEach(k=>{ if(prev[k]) cur[k]=prev[k]; }); await uebernehmeAnlagen(prev, cur); }
+  await kpInBegehung(nm, cur);
   await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
 }
 /* Eine Begehung ist „ersetzt“, wenn es eine neuere Version oder eine Nachbegehung dazu gibt. */
@@ -1137,10 +1144,11 @@ async function exportAll(){
   await flushSave();
   const all = (await dbAll('begehungen')).map(migrate);
   const fotos = {}; try{ objekte = await dbAll('objekte'); }catch(e){}
+  const kpa = kpAlle(); for(const k of Object.keys(kpa)) if(k!=='_geaendert') for(const p of (kpa[k]||[])){ const f = await dbGet('fotos',p.id); if(f) fotos[p.id]=f.data; }
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen()});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1150,8 +1158,11 @@ async function exportAll(){
 async function importMulti(o){
   const arr = (o.begehungen||[]).filter(validShape); const fotos = o.fotos||{};
   if(Array.isArray(o.kundenEigen)){ const arr=kundenEigen(); o.kundenEigen.forEach(e=>{ const i=arr.findIndex(x=>String(x.kdnr)===String(e.kdnr)); if(i<0) arr.push(e); else if((e.geaendert||'')>(arr[i].geaendert||'')) arr[i]=e; }); setKundenEigen(arr); }
+  let kpN=0; if(o.kplaene && typeof o.kplaene==='object'){ const a=kpAlle(); a._geaendert=a._geaendert||{}; const g=o.kplaene._geaendert||{};
+    for(const k of Object.keys(o.kplaene)){ if(k==='_geaendert') continue; if(!a[k] || (g[k]||0)>(a._geaendert[k]||0)){ a[k]=o.kplaene[k]; a._geaendert[k]=g[k]||Date.now(); kpN++; for(const p of a[k]) if(fotos[p.id]) await dbPut('fotos',{id:p.id,data:fotos[p.id]}); } }
+    localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
-  if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; if(objN||kN){ render(); alert((objN?objN+' Prüfobjekte':'')+(objN&&kN?' und ':'')+(kN?kN+' geänderte Kunden':'')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
+  if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; const t=[objN?objN+' Prüfobjekte':'', kN?kN+' geänderte Kunden':'', kpN?'Pläne von '+kpN+' Kunden':''].filter(Boolean); if(t.length){ render(); alert(t.join(', ')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
   let neu=0, upd=0, skip=0, hashBad=[];
   for(const b of arr){
@@ -1337,6 +1348,7 @@ async function importFile(file){
   }catch(e){ alert('Die Datei konnte nicht geladen werden:\n'+e.message); }
 }
 $('#planIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) addPlan(f).finally(()=>e.target.value=''); });
+$('#kplanIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) kpAdd(f).finally(()=>e.target.value=''); });
 ['#impIn','#impAny'].forEach(sel=>$(sel).addEventListener('change',e=>{ const f=e.target.files[0]; if(f) importFile(f).finally(()=>e.target.value=''); }));
 
 /* ================= Kopien: neue Version / Nachbegehung ================= */
@@ -1464,22 +1476,28 @@ async function addPlan(file){
 }
 function markerLabel(mk, b){
   b=b||cur;
+  if(mk.t==='z'){ const z=ZEICHEN[mk.ref]; return z?{txt:'', cls:'mkZ', tip:z.n, z:mk.ref}:null; }
+  if(mk.t==='n'){ return {txt:'Notiz:', cls:'mkN', tip:mk.txt||''}; }
+  if(mk.t==='o'){ const o=objekte.find(x=>x.id===mk.ref); return o?{txt:o.nr, cls:o.art==='loescher'?'mkL':'mkO', tip:(ARTEN[o.art]?ARTEN[o.art].name:'')+(o.standort?' – '+o.standort:'')}:null; }
   if(mk.t==='m'){ const m=(b.maengel||[]).find(x=>x.id===mk.ref); return m?{txt:String(m.nr), cls:'mkM', tip:'Mangel Nr. '+m.nr+': '+(m.text||'')}:null; }
   const l=(b.loescher||[]).find(x=>x.id===mk.ref); return l?{txt:l.nr, cls:'mkL', tip:'Feuerlöscher'+(l.standort?' – '+l.standort:'')}:null;
 }
 function planBild(p, b, edit){
-  const mk=(p.marker||[]).map((m,k)=>{ const lb=markerLabel(m,b); return lb?`<span class="mk ${lb.cls}" style="left:${m.x}%;top:${m.y}%" ${edit?`data-a="mkDel" data-p="${(b.plaene||[]).indexOf(p)}" data-k="${k}"`:''} title="${esc(lb.tip)}">${esc(lb.txt)}</span>`:''; }).join('');
+  const mk=(p.marker||[]).map((m,k)=>{ if(m.t==='z'||m.t==='n'||m.t==='o') return kpMarkerHtml(m,k,edit?'mkDel':'',`data-p="${(b.plaene||[]).indexOf(p)}"`); const lb=markerLabel(m,b); return lb?`<span class="mk ${lb.cls}" style="left:${m.x}%;top:${m.y}%" ${edit?`data-a="mkDel" data-p="${(b.plaene||[]).indexOf(p)}" data-k="${k}"`:''} title="${esc(lb.tip)}">${esc(lb.txt)}</span>`:''; }).join('');
   return `<div class="planbox">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" ${edit?`data-a="planTap" data-p="${(b.plaene||[]).indexOf(p)}"`:''} alt="Plan">`:'<p class="muted">Bild fehlt</p>'}${mk}</div>`;
 }
 function planLegende(p, b){
-  const it=(p.marker||[]).map(m=>markerLabel(m,b)).filter(Boolean);
-  return it.length?`<p class="small" style="margin:4px 0 12px">${it.map(x=>`<b>${esc(x.txt)}</b> ${esc(x.tip.replace(/^Mangel Nr\. \d+: /,'').slice(0,70))}`).join(' · ')}</p>`:'';
+  const seen={}; const it=(p.marker||[]).filter(m=>{ if(m.t!=='z') return true; if(seen[m.ref]) return false; seen[m.ref]=1; return true; }).map(m=>markerLabel(m,b)).filter(Boolean);
+  return it.length?`<p class="small" style="margin:4px 0 12px">${it.map(x=>`${x.z?`<span style="display:inline-block;width:16px;vertical-align:middle">${zeichenSvg(x.z)}</span>`:`<b>${esc(x.txt)}</b>`} ${esc(x.tip.replace(/^Mangel Nr\. \d+: /,'').slice(0,70))}`).join(' · ')}</p>`:'';
 }
 function vPlaene(){
   const P=cur.plaene||[];
   const opts=`<option value="">– nichts (nur ansehen) –</option>`+
     (cur.maengel.length?'<optgroup label="Mängel">'+cur.maengel.map(m=>`<option value="m:${m.id}" ${planSel==='m:'+m.id?'selected':''}>Nr. ${m.nr} – ${esc((m.text||'').slice(0,40))}</option>`).join('')+'</optgroup>':'')+
-    ((cur.loescher||[]).length?'<optgroup label="Feuerlöscher">'+cur.loescher.map(l=>`<option value="l:${l.id}" ${planSel==='l:'+l.id?'selected':''}>${esc(l.nr)} – ${esc(l.standort||'')}</option>`).join('')+'</optgroup>':'');
+    ((cur.loescher||[]).length?'<optgroup label="Feuerlöscher">'+cur.loescher.map(l=>`<option value="l:${l.id}" ${planSel==='l:'+l.id?'selected':''}>${esc(l.nr)} – ${esc(l.standort||'')}</option>`).join('')+'</optgroup>':'')+
+    ZGRUPPEN.map(([g,ids])=>`<optgroup label="${g}">`+ids.map(id=>`<option value="z:${id}" ${planSel==='z:'+id?'selected':''}>${esc(ZEICHEN[id].n)}</option>`).join('')+'</optgroup>').join('')+
+    (()=>{ const O=objekte.filter(o=>kKey(o.kunde)===kKey(cur.kunde)); return O.length?'<optgroup label="Prüfobjekte">'+O.map(o=>`<option value="o:${o.id}" ${planSel==='o:'+o.id?'selected':''}>${esc(o.nr)} – ${esc(o.standort||'')}</option>`).join('')+'</optgroup>':''; })()+
+    `<optgroup label="Text"><option value="n:" ${planSel==='n:'?'selected':''}>Text-Notiz …</option></optgroup>`;
   let h=`<div class="card"><h2 style="margin-top:0">🗺 Pläne</h2>
    <p class="muted">Grundriss oder Flucht- und Rettungsplan als Bild einfügen (Foto oder Bilddatei). Dann oben auswählen, was markiert werden soll, und auf die Stelle im Plan tippen. Markierung antippen = entfernen.</p>
    ${locked()?'':`<button class="btn main" data-a="planAdd">＋ Plan einfügen</button>
@@ -1502,6 +1520,104 @@ async function uebernehmeAnlagen(src, n){
   n.plaene = [];
   for(const p of (src.plaene||[])){ let data=fotoCache[p.id]; if(!data){ const f=await dbGet('fotos',p.id); data=f&&f.data; } if(!data) continue; const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; n.plaene.push({id, titel:p.titel, marker:[]}); }
   if(n.loescher||n.plaene.length) n.log.push({t:nowStamp(), x:'Feuerlöscherliste ('+((n.loescher||[]).length)+') und Pläne ('+n.plaene.length+') übernommen – Zustand neu prüfen'});
+}
+
+/* ================= Sicherheitszeichen (eigene vereinfachte Zeichnungen nach ISO 7010) ================= */
+const ZG='#00843D', ZR='#C8102E';
+const W_ = 'stroke="#fff" stroke-linecap="round" stroke-linejoin="round" fill="none"';
+const FIG = (dx,flip)=>`<g transform="translate(${dx},0)${flip?' scale(-1,1) translate(-100,0)':''}"><circle cx="58" cy="20" r="8" fill="#fff"/><path d="M54 32 L46 58 M50 40 L64 46 L72 40 M50 38 L38 44 L30 40 M46 58 L58 70 L54 86 M46 58 L36 74 L22 76" ${W_} stroke-width="8"/></g>`;
+const ZEICHEN = {
+  E001:{n:'Notausgang (links)', c:ZG, s:`<path d="M8 10 H34 V90 H8" ${W_} stroke-width="6"/>${FIG(14,true)}`},
+  E002:{n:'Notausgang (rechts)', c:ZG, s:`<path d="M92 10 H66 V90 H92" ${W_} stroke-width="6"/>${FIG(-14,false)}`},
+  PR:{n:'Fluchtrichtung →', c:ZG, s:`<path d="M14 50 H82 M58 26 L84 50 L58 74" ${W_} stroke-width="13"/>`},
+  PL:{n:'Fluchtrichtung ←', c:ZG, s:`<path d="M86 50 H18 M42 26 L16 50 L42 74" ${W_} stroke-width="13"/>`},
+  PO:{n:'Fluchtrichtung ↑', c:ZG, s:`<path d="M50 86 V18 M26 42 L50 16 L74 42" ${W_} stroke-width="13"/>`},
+  PU:{n:'Fluchtrichtung ↓', c:ZG, s:`<path d="M50 14 V82 M26 58 L50 84 L74 58" ${W_} stroke-width="13"/>`},
+  E003:{n:'Erste Hilfe', c:ZG, s:`<path d="M38 14 H62 V38 H86 V62 H62 V86 H38 V62 H14 V38 H38 Z" fill="#fff"/>`},
+  E010:{n:'Defibrillator (AED)', c:ZG, s:`<path d="M50 84 C20 62 10 46 14 32 C18 18 38 14 50 30 C62 14 82 18 86 32 C90 46 80 62 50 84 Z" fill="#fff"/><path d="M54 30 L40 52 H54 L44 72" stroke="${ZG}" stroke-width="6" fill="none" stroke-linejoin="round"/><path d="M76 6 V22 M68 14 H84" ${W_} stroke-width="5"/>`},
+  E004:{n:'Notruftelefon', c:ZG, s:`<path d="M24 30 C24 20 34 16 40 22 L46 32 C48 36 46 40 42 42 C46 54 52 60 62 64 C64 60 68 58 72 60 L82 66 C88 72 82 80 72 80 C44 78 24 58 24 30 Z" fill="#fff"/><path d="M70 12 V32 M60 22 H80" ${W_} stroke-width="6"/>`},
+  E007:{n:'Sammelstelle', c:ZG, s:`<circle cx="36" cy="40" r="6" fill="#fff"/><circle cx="50" cy="36" r="7" fill="#fff"/><circle cx="64" cy="40" r="6" fill="#fff"/><path d="M36 50 V66 M50 47 V70 M64 50 V66" ${W_} stroke-width="8"/><path d="M8 8 L22 22 M8 22 V8 H22 M92 8 L78 22 M92 22 V8 H78 M8 92 L22 78 M8 78 V92 H22 M92 92 L78 78 M92 78 V92 H78" ${W_} stroke-width="5"/>`},
+  E011:{n:'Augenspüleinrichtung', c:ZG, s:`<path d="M14 54 C30 34 70 34 86 54 C70 74 30 74 14 54 Z" ${W_} stroke-width="6"/><circle cx="50" cy="54" r="10" fill="#fff"/><path d="M40 14 V26 M50 10 V26 M60 14 V26" ${W_} stroke-width="5"/>`},
+  F001:{n:'Feuerlöscher', c:ZR, s:`<rect x="20" y="30" width="24" height="58" rx="8" fill="#fff"/><path d="M26 30 V20 H40 V30 M40 22 H50 L58 30" ${W_} stroke-width="5"/><path d="M66 88 C56 74 62 64 70 54 C70 66 78 66 78 58 C88 70 90 80 82 88 Z M70 46 C66 38 70 28 78 20 C78 32 86 36 82 46 Z" fill="#fff"/>`},
+  F002:{n:'Löschschlauch / Wandhydrant', c:ZR, s:`<circle cx="40" cy="50" r="26" ${W_} stroke-width="7"/><circle cx="40" cy="50" r="13" ${W_} stroke-width="6"/><path d="M66 50 H80 L88 42" ${W_} stroke-width="6"/><path d="M78 82 C70 72 74 64 80 58 C80 66 86 66 86 60 C94 70 94 78 88 82 Z" fill="#fff"/>`},
+  F005:{n:'Brandmelder (Druckknopf)', c:ZR, s:`<rect x="46" y="14" width="40" height="40" rx="4" ${W_} stroke-width="6"/><circle cx="66" cy="34" r="8" fill="#fff"/><path d="M14 86 L34 64 L52 46" ${W_} stroke-width="10"/><path d="M28 30 C22 22 26 16 30 12 C30 18 34 18 34 14 C40 20 40 26 36 30 Z" fill="#fff"/>`},
+  F006:{n:'Brandmeldetelefon', c:ZR, s:`<path d="M18 34 C18 24 28 20 34 26 L40 36 C42 40 40 44 36 46 C40 58 46 64 56 68 C58 64 62 62 66 64 L76 70 C82 76 76 84 66 84 C38 82 18 62 18 34 Z" fill="#fff"/><path d="M74 46 C66 36 70 26 78 18 C78 28 86 30 84 40 C90 34 92 44 86 50 Z" fill="#fff"/>`},
+  F004:{n:'Mittel zur Brandbekämpfung', c:ZR, s:`<path d="M40 88 C22 70 30 54 42 40 C42 58 54 58 52 44 C70 60 74 78 60 88 Z M52 32 C48 22 54 12 62 6 C62 18 72 22 68 32 Z" fill="#fff"/>`},
+  STO:{n:'Standort „Sie sind hier“', c:'#fff', rund:true, s:`<circle cx="50" cy="50" r="40" fill="${ZR}"/>`},
+  T30:{n:'Brandschutztür (T30/T90)', c:'#fff', s:`<rect x="6" y="30" width="88" height="40" rx="6" fill="#fff" stroke="${ZR}" stroke-width="6"/><text x="50" y="60" text-anchor="middle" font-family="Arial" font-weight="700" font-size="28" fill="${ZR}">T30</text>`},
+  RS:{n:'Rauchschutztür (RS)', c:'#fff', s:`<rect x="6" y="30" width="88" height="40" rx="6" fill="#fff" stroke="#555" stroke-width="6"/><text x="50" y="60" text-anchor="middle" font-family="Arial" font-weight="700" font-size="28" fill="#333">RS</text>`},
+  SB:{n:'Sicherheitsleuchte', c:'#fff', s:`<rect x="10" y="30" width="80" height="40" rx="4" fill="${ZG}"/><path d="M30 50 H70 M58 40 L70 50 L58 60" ${W_} stroke-width="6"/>`}
+};
+const ZGRUPPEN=[['Rettungszeichen',['E001','E002','PR','PL','PO','PU','E003','E010','E004','E007','E011']],['Brandschutzzeichen',['F001','F002','F005','F006','F004']],['Sonstiges',['STO','T30','RS','SB']]];
+function zeichenSvg(id){ const z=ZEICHEN[id]; if(!z) return ''; return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto">${z.rund?'':`<rect width="100" height="100" rx="${z.c==='#fff'?0:6}" fill="${z.c==='#fff'?'none':z.c}"/>`}${z.c!=='#fff'?'<rect x="2" y="2" width="96" height="96" rx="5" fill="none" stroke="#fff" stroke-width="3"/>':''}${z.s}</svg>`; }
+
+/* ================= Pläne beim Kunden (ohne Begehung) ================= */
+function kpAlle(){ try{ return JSON.parse(localStorage.getItem('wb_kplaene')||'{}'); }catch(e){ return {}; } }
+function kplaene(name){ return kpAlle()[kKey(name)]||[]; }
+function setKplaene(name, arr){ const a=kpAlle(); a[kKey(name)]=arr; a._geaendert=a._geaendert||{}; a._geaendert[kKey(name)]=Date.now(); localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
+let kpIdx=0, kpSel='', kpLadeLauf=false;
+async function kpBilderLaden(arr){ let neu=0; for(const p of arr){ if(!fotoCache[p.id]){ const f=await dbGet('fotos',p.id); if(f){ fotoCache[p.id]=f.data; neu++; } } } return neu; }
+async function kpAdd(file){
+  if(!file) return;
+  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){ alert('PDF kann die App nicht selbst lesen.\n\nAm Laptop einmal „Plaene_umwandeln“ ausführen: Dann liegen alle Pläne aus den Kundenakten (Ordner 07_Flucht_und_Rettungsplaene) als Bild in OneDrive → Begehung_Tablet → Plaene → Kunde.\n\nOder den Plan einfach fotografieren.'); return; }
+  toast('Plan wird gespeichert …');
+  try{ const data=await processPlan(file); const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data;
+    const arr=kplaene(selKunde); arr.push({id, titel:(file.name||'Plan').replace(/\.[^.]+$/,'').replace(/_/g,' '), marker:[], erstellt:nowIso()}); setKplaene(selKunde, arr);
+    kpIdx=arr.length-1; view='kplan'; render(); toast('Plan eingefügt ✓');
+  }catch(e){ toast('Plan konnte nicht gespeichert werden!',4000); }
+}
+function kpMarkerHtml(m, k, edit, extra){
+  let inner='', cls='mk', tip='';
+  if(m.t==='z'){ const z=ZEICHEN[m.ref]; if(!z) return ''; inner=zeichenSvg(m.ref); cls+=' mkZ'+(['T30','RS','SB'].includes(m.ref)?' mkW':''); tip=z.n; }
+  else if(m.t==='o'){ const o=objekte.find(x=>x.id===m.ref); if(!o) return ''; inner=esc(o.nr); cls+=' '+(o.art==='loescher'?'mkL':'mkO'); tip=(ARTEN[o.art]?ARTEN[o.art].name:'')+(o.standort?' – '+o.standort:''); }
+  else if(m.t==='n'){ inner=esc(m.txt||''); cls+=' mkN'; tip=m.txt||''; }
+  else { const lb=markerLabel(m); if(!lb) return ''; inner=esc(lb.txt); cls+=' '+lb.cls; tip=lb.tip; }
+  return `<span class="${cls}" style="left:${m.x}%;top:${m.y}%" ${edit?`data-a="${edit}" data-k="${k}" ${extra||''}`:''} title="${esc(tip)}">${inner}</span>`;
+}
+function kpZeichenWahl(sel, mitObjekten, extra){
+  let h='<option value="">– nichts (nur ansehen) –</option>';
+  ZGRUPPEN.forEach(([g,ids])=>{ h+=`<optgroup label="${g}">`+ids.map(id=>`<option value="z:${id}" ${sel==='z:'+id?'selected':''}>${esc(ZEICHEN[id].n)}</option>`).join('')+'</optgroup>'; });
+  if(mitObjekten && mitObjekten.length) h+='<optgroup label="Prüfobjekte">'+mitObjekten.map(o=>`<option value="o:${o.id}" ${sel==='o:'+o.id?'selected':''}>${esc(o.nr)} – ${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}${o.standort?' – '+esc(o.standort):''}</option>`).join('')+'</optgroup>';
+  h+=(extra||'')+`<optgroup label="Text"><option value="n:" ${sel==='n:'?'selected':''}>Text-Notiz setzen …</option></optgroup>`;
+  return h;
+}
+function kpPalette(sel){
+  return `<div class="zpal">${ZGRUPPEN.map(([g,ids])=>ids.map(id=>`<button class="zbtn${sel==='z:'+id?' on':''}" data-a="kpPick" data-v="z:${id}" title="${esc(ZEICHEN[id].n)}">${zeichenSvg(id)}</button>`).join('')).join('')}<button class="zbtn txt${sel==='n:'?' on':''}" data-a="kpPick" data-v="n:" title="Text-Notiz">Aa</button></div>`;
+}
+function vKPlan(){
+  const arr=kplaene(selKunde); const p=arr[kpIdx]; if(!p){ view='kunde'; return vKunde(); }
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde));
+  const legende=[...new Set((p.marker||[]).filter(m=>m.t==='z').map(m=>m.ref))].map(id=>`<span style="display:inline-flex;align-items:center;gap:4px;margin:0 10px 4px 0"><span style="width:22px">${zeichenSvg(id)}</span>${esc(ZEICHEN[id].n)}</span>`).join('');
+  return `<div class="bar"><button data-a="kunde">← ${esc(selKunde)}</button><h1>Plan</h1></div><main>
+   <div class="card">
+    <label class="f"><span>Bezeichnung</span><input type="text" data-kpt="1" value="${esc(p.titel)}"></label>
+    <p class="small muted" style="margin:6px 0">Zeichen antippen, dann auf die Stelle im Plan tippen. Gesetztes Zeichen antippen = entfernen.</p>
+    ${kpPalette(kpSel)}
+    <label class="f" style="margin-top:8px"><span>…oder Prüfobjekt markieren</span><select id="kpSel"><option value="">– Prüfobjekt wählen –</option>${O.map(o=>`<option value="o:${o.id}" ${kpSel==='o:'+o.id?'selected':''}>${esc(o.nr)} – ${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}${o.standort?' – '+esc(o.standort):''}</option>`).join('')}</select></label>
+    ${kpSel?`<p style="margin:6px 0 0;color:#C1272D;font-weight:700">Gewählt: ${esc(kpSel.startsWith('z:')?ZEICHEN[kpSel.slice(2)].n:kpSel==='n:'?'Text-Notiz':'Prüfobjekt')} – jetzt in den Plan tippen</p>`:''}
+   </div>
+   <div class="card" style="padding:6px"><div class="planbox">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" data-a="kpTap" alt="Plan">`:'<p class="muted" style="padding:20px">Bild wird geladen …</p>'}${(p.marker||[]).map((m,k)=>kpMarkerHtml(m,k,'kpMkDel')).join('')}</div>
+    ${legende?`<div class="small" style="margin-top:8px">${legende}</div>`:''}</div>
+   <div class="btns"><button class="btn" style="flex:1" data-a="kpDel">🗑 Plan löschen</button></div>
+   <p class="small muted" style="margin:8px 4px">Jede neue Begehung dieses Kunden übernimmt die Pläne mit allen Zeichen. Die Zeichen sind vereinfachte Darstellungen nach ISO 7010 zum Markieren und Dokumentieren – keine Vorlage für den Druck eines Flucht- und Rettungsplans nach DIN ISO 23601.</p>
+  </main>`;
+}
+function vKPlaeneListe(){
+  const arr=kplaene(selKunde);
+  return `<div class="card"><h2 style="margin-top:0">Pläne (FRP, Grundrisse)</h2>
+   ${arr.map((p,i)=>`<div class="item kzeile" data-a="kpOpen" data-i="${i}"><span style="width:64px;flex:none">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" style="width:64px;height:46px;object-fit:cover;border:1px solid #ccc;display:block">`:'🗺'}</span><div class="grow"><b>${esc(p.titel)}</b><br><span class="small muted">${(p.marker||[]).length} Zeichen/Markierungen</span></div><span class="pfeil">›</span></div>`).join('')||'<p class="muted">Noch keine Pläne.</p>'}
+   <button class="btn" style="margin-top:8px" data-a="kpAdd">＋ Plan einfügen (Bild / Foto)</button></div>`;
+}
+async function kpNachRender(){
+  if(kpLadeLauf) return; const arr=(view==='kunde'||view==='kplan')?kplaene(selKunde):[]; if(!arr.length) return;
+  kpLadeLauf=true; try{ if(await kpBilderLaden(arr)) render(true); } finally{ kpLadeLauf=false; }
+}
+async function kpInBegehung(name, B){
+  const arr=kplaene(name); if(!arr.length) return false;
+  await kpBilderLaden(arr); const neu=[];
+  for(const p of arr){ const data=fotoCache[p.id]; if(!data) continue; const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; neu.push({id, titel:p.titel, marker:(p.marker||[]).filter(m=>m.t==='z'||m.t==='o'||m.t==='n').map(m=>Object.assign({},m))}); }
+  if(!neu.length) return false;
+  B.plaene=neu; B.log.push({t:nowStamp(), x:'Pläne vom Kunden übernommen ('+neu.length+')'}); return true;
 }
 
 /* ================= QR-Code (eigener Encoder, Byte-Modus, Fehlerkorrektur M) ================= */
@@ -1805,6 +1921,7 @@ async function newFromKunde(id){
   ['kunde','objekt','kdnr','teilnehmer','emailKunde','raeume','personen','extraChecks','durch','objektInfo'].forEach(k=>n[k]=src[k]||n[k]);
   n.log.push({t:nowStamp(), x:'Stammdaten übernommen aus '+src.nr+' vom '+fmtD(src.datum)});
   await uebernehmeAnlagen(src, n);
+  await kpInBegehung(n.kunde, n);
   cur=n; fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
   toast('Stammdaten von „'+src.kunde+'“ übernommen');
 }
@@ -1836,6 +1953,18 @@ document.addEventListener('click', async e=>{
     case 'kApDel': kEdit.ansprechpartner.splice(+b.dataset.i,1); render(true); break;
     case 'kObjAdd': { const v=($('#kObjNeu').value||'').trim(); if(v){ kEdit.objekt.push([v,'']); render(true); } break; }
     case 'kSave': await kundeSpeichern(); break;
+    case 'kpAdd': $('#kplanIn').click(); break;
+    case 'kpOpen': kpIdx=+b.dataset.i; kpSel=''; view='kplan'; render(); window.scrollTo(0,0); break;
+    case 'kpPick': kpSel = kpSel===b.dataset.v ? '' : b.dataset.v; render(true); break;
+    case 'kpTap': {
+      if(!kpSel){ toast('Erst oben ein Zeichen antippen'); break; }
+      const r=b.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*1000)/10, y=Math.round((e.clientY-r.top)/r.height*1000)/10;
+      const arr=kplaene(selKunde), p=arr[kpIdx]; const [t,ref]=[kpSel.slice(0,1), kpSel.slice(2)];
+      const mk={t,ref,x,y}; if(t==='n'){ const txt=prompt('Text für die Notiz:',''); if(!txt) break; mk.txt=txt.trim(); }
+      if(t==='o') p.marker=(p.marker||[]).filter(m=>!(m.t==='o'&&m.ref===ref));
+      p.marker=(p.marker||[]); p.marker.push(mk); setKplaene(selKunde, arr); render(true); break; }
+    case 'kpMkDel': { const arr=kplaene(selKunde), p=arr[kpIdx]; if(!confirm('Markierung entfernen?')) break; p.marker.splice(+b.dataset.k,1); setKplaene(selKunde, arr); render(true); break; }
+    case 'kpDel': { const arr=kplaene(selKunde), p=arr[kpIdx]; if(!confirm('Plan „'+p.titel+'“ mit allen Zeichen löschen?\n\nBegehungen, die den Plan schon haben, behalten ihn.')) break; arr.splice(kpIdx,1); setKplaene(selKunde, arr); await dbDel('fotos',p.id); delete fotoCache[p.id]; view='kunde'; render(); break; }
     case 'kSenden': await kundenSenden(); break;
     case 'kDel': await kundeEntfernen(); break;
     case 'kObjAlle': selArt=''; view='objekte'; render(); window.scrollTo(0,0); break;
@@ -1909,8 +2038,9 @@ document.addEventListener('click', async e=>{
       if(locked()) break;
       if(!planSel){ toast('Erst oben auswählen, was markiert werden soll'); break; }
       const r=b.getBoundingClientRect(); const x=Math.round((e.clientX-r.left)/r.width*1000)/10, y=Math.round((e.clientY-r.top)/r.height*1000)/10;
-      const p=cur.plaene[+b.dataset.p]; const [t,ref]=planSel.split(':');
-      markChange(); p.marker=(p.marker||[]).filter(m=>!(m.t===t&&m.ref===ref)); p.marker.push({t,ref,x,y});
+      const p=cur.plaene[+b.dataset.p]; const t=planSel.slice(0,1), ref=planSel.slice(2); const nm={t,ref,x,y};
+      if(t==='n'){ const txt=prompt('Text für die Notiz:',''); if(!txt) break; nm.txt=txt.trim(); }
+      markChange(); p.marker=(p.marker||[]); if(t!=='z'&&t!=='n') p.marker=p.marker.filter(m=>!(m.t===t&&m.ref===ref)); p.marker.push(nm);
       const lb=markerLabel({t,ref}); logIt('Plan „'+p.titel+'“: '+(lb?lb.tip.slice(0,50):'')+' markiert'); await flushSave(); render(true); break; }
     case 'mkDel': {
       if(locked()) break; const p=cur.plaene[+b.dataset.p], mk=p.marker[+b.dataset.k]; const lb=markerLabel(mk);
@@ -1976,6 +2106,7 @@ document.addEventListener('change', async e=>{
   if(t.id==='okunde'){ if(t.value==='__neu'){ const n=prompt('Name des Kunden:',''); if(n&&n.trim()) selKunde=n.trim(); } else selKunde=t.value; render(); return; }
   if(t.id==='oart'){ if(t.value) neuesObjekt(t.value); return; }
   if(curObj && (view==='objekt') && (t.dataset.of||t.dataset.od||t.dataset.pr)){ objInput(t); render(true); return; }
+  if(t.id==='kpSel'){ kpSel=t.value; render(true); return; }
   if(t.id==='planSel'){ planSel=t.value; if(planSel) toast('Jetzt auf die Stelle im Plan tippen'); return; }
   if(t.dataset.l!=null && t.dataset.lf){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; await flushSave(); markChange(); if(t.tagName==='SELECT'||t.type==='month') render(true); return; }
   if(t.tagName==='SELECT' && t.dataset.f){ cur[t.dataset.f]=t.value; scheduleSave(); }
@@ -1985,6 +2116,7 @@ document.addEventListener('change', async e=>{
 document.addEventListener('input', e=>{
   const t = e.target;
   if(view==='kundeEdit' && kEdit){ kEditInput(t); return; }
+  if(view==='kplan' && t.dataset.kpt){ const arr=kplaene(selKunde); if(arr[kpIdx]){ arr[kpIdx].titel=t.value; setKplaene(selKunde, arr); } return; }
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lstItem').forEach(el=>{ el.style.display = !q || el.dataset.such.includes(q) ? '' : 'none'; }); return; }
   if(!cur || locked()) return;
