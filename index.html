@@ -96,6 +96,12 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .report .titel{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
 .report .fuss{margin-top:22px;border-top:1px solid #70665C;padding-top:5px;font-size:9px;color:#70665C;text-align:center;line-height:1.5}
 .applogo{width:40px;height:40px;background:#fff;border-radius:8px;padding:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:118px;padding:12px 8px;background:#fff;border:2px solid #e3ddd6;border-radius:14px;cursor:pointer;font:inherit;color:#2b2621;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.tile:active{transform:scale(.97)}.tile:hover{border-color:#C1272D}
+.tile .ti{font-size:34px;line-height:1}.tile b{font-size:16px}.tile .ts{font-size:12.5px;color:#70665C}
+.tile.warn{border-color:#C1272D;background:#fdf1f1}.tile.warn .ts{color:#C1272D;font-weight:700}
+@media (max-width:700px){.tiles{grid-template-columns:repeat(2,1fr)}}
 .report h4{background:#C1272D;color:#fff;margin:16px 0 0;padding:5px 8px;font-size:13px;letter-spacing:.04em;break-after:avoid;page-break-after:avoid}
 .report table{width:100%;border-collapse:collapse}
 .report td,.report th{border:1px solid #999;padding:5px 6px;vertical-align:top;text-align:left}
@@ -127,7 +133,9 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .mkM{background:#e07000;border-radius:50%;min-width:24px;text-align:center}
 .mkL{background:#C1272D;border-radius:4px}
 .report .planbox img{max-height:none}
-.report table.lt td,.report table.lt th{font-size:10.5px;padding:3px 4px}@media (max-width:560px){.card .kpi{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}.report{padding:14px}.report .ph{grid-template-columns:1fr}.report .kpi{grid-template-columns:repeat(2,1fr)}}
+.report table.lt td,.report table.lt th{font-size:10.5px;padding:3px 4px}.etik{display:grid;grid-template-columns:repeat(2,1fr);gap:4mm;max-width:190mm;margin:10px auto;background:#fff;padding:4mm}
+.et{display:flex;gap:6px;align-items:center;border:1px dashed #999;padding:3mm;break-inside:avoid;page-break-inside:avoid;font-family:Arial}
+.et svg{flex:none}@media (max-width:560px){.card .kpi{grid-template-columns:repeat(2,1fr)}.row2{grid-template-columns:1fr}.report{padding:14px}.report .ph{grid-template-columns:1fr}.report .kpi{grid-template-columns:repeat(2,1fr)}}
 @media print{
   body{background:#fff}
   .noprint,.bar,.tabs,#toast,#saveErr{display:none!important}
@@ -150,7 +158,7 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="planIn" accept="image/*,application/pdf" hidden>
 <script>
 "use strict";
-const APPVER = '2.2.1';
+const APPVER = '2.3';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -256,15 +264,17 @@ const LAWS = [
 
 /* ================= Speicher (IndexedDB) ================= */
 let db = null, memMode = false;
-const mem = {begehungen:new Map(), fotos:new Map(), originale:new Map()};
+const mem = {begehungen:new Map(), fotos:new Map(), originale:new Map(), objekte:new Map()};
 function openDB(){
   return new Promise((res,rej)=>{
     try{
-      const r = indexedDB.open('weinand_begehung',2);
+      const r = indexedDB.open('weinand_begehung',3);
       r.onupgradeneeded = ()=>{const d=r.result;
         if(!d.objectStoreNames.contains('begehungen')) d.createObjectStore('begehungen',{keyPath:'id'});
         if(!d.objectStoreNames.contains('fotos')) d.createObjectStore('fotos',{keyPath:'id'});
-        if(!d.objectStoreNames.contains('originale')) d.createObjectStore('originale',{keyPath:'id'});};
+        if(!d.objectStoreNames.contains('originale')) d.createObjectStore('originale',{keyPath:'id'});
+        if(!d.objectStoreNames.contains('objekte')) d.createObjectStore('objekte',{keyPath:'id'});};
+      r.onblocked = ()=>{ alert('Die App ist noch in einem anderen Fenster/Tab offen. Bitte dort schließen, dann hier neu laden.'); };
       r.onsuccess = ()=>res(r.result);
       r.onerror = ()=>rej(r.error);
     }catch(e){rej(e)}
@@ -310,7 +320,7 @@ function fids(b){ const a=[]; (b.maengel||[]).forEach(m=>['altFotos','fotos','na
 function newNr(d){return 'BB-'+isoDate(d).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6).toUpperCase()}
 
 /* ================= Zustand ================= */
-let list = [], cur = null, view = 'list', tab = 'angaben', fotoCache = {}, saveTimer = null, saveError = false;
+let list = [], cur = null, view = 'start', tab = 'angaben', fotoCache = {}, saveTimer = null, saveError = false;
 const locked = ()=>!!(cur && cur.locked);
 
 function newBegehung(){
@@ -401,19 +411,88 @@ function validate(b){
 function render(keepScroll){
   const y = window.scrollY;
   const app = $('#app');
-  if(view==='list') app.innerHTML = vList();
+  if(view==='start') app.innerHTML = vStart();
+  else if(view==='kunden') app.innerHTML = vKunden();
+  else if(view==='offen') app.innerHTML = vOffenSeite();
+  else if(view==='list') app.innerHTML = vList();
   else if(view==='edit') app.innerHTML = vEdit();
   else if(view==='report') app.innerHTML = vReport();
   else if(view==='mblatt') app.innerHTML = vMBlatt();
   else if(view==='lliste') app.innerHTML = vLListe();
+  else if(view==='objekte') app.innerHTML = vObjekte();
+  else if(view==='objekt') app.innerHTML = vObjekt();
+  else if(view==='prdruck') app.innerHTML = vPrDruck();
+  else if(view==='etiketten') app.innerHTML = vEtiketten();
+  else if(view==='oliste') app.innerHTML = vOListe();
   if(view==='edit' && tab==='abschluss') initSigs();
-  if(view==='list') showUsage();
+  if(view==='list'||view==='start') showUsage();
   window.scrollTo(0, keepScroll ? y : 0);
 }
 async function showUsage(){
   try{ if(navigator.storage && navigator.storage.estimate){ const e=await navigator.storage.estimate(); const el=$('#usage'); if(el) el.textContent='Speicher belegt: '+(e.usage/1048576).toFixed(1)+' MB'; } }catch(e){}
 }
 
+function vStart(){
+  const ungesichert = list.filter(b=>(b.updated||0)>(b.lastExport||0)).length;
+  let offen=0, ue=0; list.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach(m=>{ if(isMangel(m) && m.status!=='geprueft'){ offen++; if(overdue(m)) ue++; } }));
+  const c={rot:0,gelb:0}; objekte.forEach(o=>{ const s=oStatus(o); if(c[s]!=null) c[s]++; });
+  const kl=kundenListe(), ks=alleKunden();
+  const entwuerfe=list.filter(b=>!b.locked).length;
+  const tile=(a,ic,t,sub,warn)=>`<button class="tile${warn?' warn':''}" data-a="${a}"><span class="ti">${ic}</span><b>${t}</b><span class="ts">${sub}</span></button>`;
+  return `<div class="bar"><img class="applogo" src="${LOGO}" alt=""><h1>WEINAND · Brandschutz</h1><span id="saveSt"></span></div>
+  <main>
+   ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
+   ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
+   <div class="card"><label class="f" style="margin:0"><span>Schnellstart: Kundennummer eingeben</span>
+    <div style="display:flex;gap:8px"><input id="startKd" list="startKdL" inputmode="numeric" placeholder="z. B. 1001" style="flex:1"><button class="btn main" data-a="startKd">Begehung starten</button></div>
+    <datalist id="startKdL">${kl.map(k=>`<option value="${esc(k.kdnr)}">${esc(k.firma)}</option>`).join('')}</datalist></label></div>
+   <div class="tiles">
+    ${tile('new','＋','Neue Begehung','leer beginnen')}
+    ${tile('liste','📋','Begehungen',list.length+' gespeichert'+(entwuerfe?' · '+entwuerfe+' Entwurf':''))}
+    ${tile('kunden','👥','Kunden',ks.length+' Kunden'+(kl.length?'':' · Liste fehlt'))}
+    ${tile('objekte','🗂','Prüfobjekte &amp; Fristen',objekte.length+' Objekte'+(c.rot?' · '+c.rot+' überfällig':'')+(c.gelb?' · '+c.gelb+' bald':''), c.rot>0)}
+    ${tile('offen','⚠️','Offene Mängel',offen+' offen'+(ue?' · '+ue+' überfällig':''), ue>0)}
+    ${tile('scan','📷','QR scannen','Prüfobjekt öffnen')}
+    ${tile('exportAll','💾','Sicherung speichern',ungesichert?ungesichert+' ungesichert':'alles gesichert', ungesichert>0)}
+    ${tile('import','📂','Laden','Sicherung / Kundenliste')}
+   </div>
+   ${vFristen()}
+   <p class="muted" style="margin:16px 4px">Kundenliste: ${kl.length?kl.length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+  </main>`;
+}
+function vKunden(){
+  const ks=alleKunden();
+  const rows=ks.map(k=>{
+    const B=list.filter(b=>kKey(b.kunde)===kKey(k.name)).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
+    const O=objekte.filter(o=>kKey(o.kunde)===kKey(k.name));
+    let off=0; B.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach(m=>{ if(isMangel(m)&&m.status!=='geprueft') off++; }));
+    const rot=O.filter(o=>oStatus(o)==='rot').length;
+    const kd=kundenListe().find(x=>kKey(x.firma)===kKey(k.name));
+    return `<div class="card lstItem" data-such="${esc((k.name+' '+(k.kdnr||'')).toLowerCase())}">
+      <b>${esc(k.name)}</b>${k.kdnr?` <span class="muted">· Kd-Nr. ${esc(k.kdnr)}</span>`:''}<br>
+      <span class="small muted">${kd&&kd.anschrift?esc(String(kd.anschrift).split('\n').join(', '))+' · ':''}${B.length} Begehung${B.length===1?'':'en'}${B[0]?' (zuletzt '+esc(fmtD(B[0].datum))+')':''} · ${O.length} Prüfobjekte</span><br>
+      ${off?`<span class="badge B">${off} Mängel offen</span>`:''}${rot?`<span class="badge A">${rot} Prüfungen überfällig</span>`:''}
+      <div class="btns" style="margin-top:8px"><button class="btn main" data-a="kNeu" data-n="${esc(k.name)}" data-k="${esc(k.kdnr||'')}">＋ Begehung</button><button class="btn" data-a="kObj" data-n="${esc(k.name)}">🗂 Prüfobjekte</button>${B[0]?`<button class="btn" data-a="open" data-id="${B[0].id}">📄 Letzte Begehung</button>`:''}</div></div>`;
+  }).join('');
+  return `<div class="bar"><button data-a="start">← Start</button><h1>Kunden</h1></div><main>
+   ${ks.length>3?'<input type="text" id="such" placeholder="🔍 Kunde oder Kundennummer suchen" style="margin-bottom:12px">':''}
+   ${rows||'<p class="muted">Noch keine Kunden. Kundenliste laden (Start → Laden) oder eine Begehung anlegen.</p>'}
+  </main>`;
+}
+function vOffenSeite(){
+  return `<div class="bar"><button data-a="start">← Start</button><h1>Offene Mängel</h1></div><main>${vOffen()||'<p class="muted">Keine offenen Mängel.</p>'}</main>`;
+}
+async function kundeNeueBegehung(name, kdnr){
+  await flushSave();
+  const f = kdnr ? findKunde(kdnr) : null;
+  const nm = name || (f ? (f.k ? f.k.firma : f.b.kunde) : '') || '';
+  const prev = list.filter(b=>kKey(b.kunde)===kKey(nm)).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  if(prev && !f){ await newFromKunde(prev.id); return; }
+  cur=newBegehung(); fotoCache={};
+  if(f){ cur.kdnr=kdnr; applyKunde(kdnr,true); } else cur.kunde=nm;
+  if(prev){ ['raeume','extraChecks','durch'].forEach(k=>{ if(prev[k]) cur[k]=prev[k]; }); }
+  await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render();
+}
 /* Eine Begehung ist „ersetzt“, wenn es eine neuere Version oder eine Nachbegehung dazu gibt. */
 function isSuperseded(x){
   return list.some(y=>y.id!==x.id && y.vorgaenger && y.vorgaenger.indexOf(x.nr)===0 && (y.nr!==x.nr || (y.version||1)>(x.version||1)));
@@ -445,7 +524,7 @@ function vList(){
       ${b.locked?'<span class="badge lock">🔒 abgeschlossen</span>':'<span class="badge">Entwurf</span>'}${(b.updated||0)>(b.lastExport||0)?'<span class="badge A">⚠ nicht gesichert</span>':'<span class="badge">✓ gesichert</span>'}<span class="badge">${m.length} Mängel</span>${offen?`<span class="badge B">${offen} offen</span>`:''}${nA?`<span class="badge A">${nA}× A</span>`:''}${ue?`<span class="badge A">${ue} überfällig</span>`:''}</div>
       <button class="btn main" data-a="open" data-id="${b.id}">Öffnen</button></div>`;
   }).join('');
-  return `<div class="bar"><img class="applogo" src="${LOGO}" alt=""><h1>WEINAND · Brandschutzbegehung</h1><span id="saveSt"></span></div>
+  return `<div class="bar"><button data-a="start">← Start</button><h1>Begehungen</h1><span id="saveSt"></span></div>
   <main>
    ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
    <button class="btn main big" data-a="new">＋ Neue Begehung starten</button>
@@ -453,6 +532,7 @@ function vList(){
    <div class="btns"><button class="btn" style="flex:1" data-a="import">📂 Sicherung / Kundenliste laden</button>${list.length?'<button class="btn" style="flex:1" data-a="exportAll">💾 Alle Begehungen sichern</button>':''}</div>
    ${(()=>{ const kl=kundenListe(); return `<p class="muted" style="margin:6px 2px 0">Kundenliste: ${kl.length?kl.length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'}</p>`; })()}
    ${vOffen()}
+   ${vFristen()}
    <h2 style="margin-top:18px">Meine Begehungen</h2>
    ${list.length>3?'<input type="text" id="such" placeholder="🔍 Suchen (Kunde, Objekt, Bericht-Nr.)" style="margin-bottom:12px">':''}
    ${items || '<p class="muted">Noch keine Begehung. Tippe oben auf „Neue Begehung starten“.</p>'}
@@ -790,8 +870,10 @@ function mailKunde(){
 function doPrint(){
   const old = document.title;
   const isM = view==='mblatt';
-  const name = ((isM?'Maengelmitteilung_Nr'+cur.maengel[mIdx].nr+'_':view==='lliste'?'Feuerloescherliste_':'Begehungsbericht_')+(cur.kunde||'Kunde')+'_'+cur.datum+'_'+cur.nr+'_V'+cur.version).replace(/[^\wäöüÄÖÜß.-]+/g,'_');
-  const foot = (FIRMA+' · '+cur.nr+' · Version '+cur.version+(cur.locked?'':' · ENTWURF')).replace(/"/g,'');
+  const objV = ['prdruck','oliste','etiketten'].includes(view);
+  const name = objV ? ((view==='prdruck'?'Pruefprotokoll_'+(curObj?curObj.nr+'_'+curObj.historie[prDruck].datum:''):view==='oliste'?'Pruefliste_'+today():'QR-Etiketten')+'_'+selKunde).replace(/[^\wäöüÄÖÜß.-]+/g,'_')
+    : ((isM?'Maengelmitteilung_Nr'+cur.maengel[mIdx].nr+'_':view==='lliste'?'Feuerloescherliste_':'Begehungsbericht_')+(cur.kunde||'Kunde')+'_'+cur.datum+'_'+cur.nr+'_V'+cur.version).replace(/[^\wäöüÄÖÜß.-]+/g,'_');
+  const foot = (objV ? FIRMA+' · '+selKunde : FIRMA+' · '+cur.nr+' · Version '+cur.version+(cur.locked?'':' · ENTWURF')).replace(/"/g,'');
   $('#pageFoot').textContent = `@page{@bottom-left{content:"${foot}";font-size:8pt;color:#70665C;font-family:Arial}}`;
   document.title = name;
   const restore = ()=>{ document.title = old; window.removeEventListener('afterprint', restore); };
@@ -1001,11 +1083,11 @@ async function askPw(){
 async function exportAll(){
   await flushSave();
   const all = (await dbAll('begehungen')).map(migrate);
-  const fotos = {};
+  const fotos = {}; try{ objekte = await dbAll('objekte'); }catch(e){}
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1014,7 +1096,8 @@ async function exportAll(){
 }
 async function importMulti(o){
   const arr = (o.begehungen||[]).filter(validShape); const fotos = o.fotos||{};
-  if(!arr.length) throw new Error('Keine Begehungen in der Datei.');
+  let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
+  if(!arr.length){ if(objN){ render(); alert(objN+' Prüfobjekte geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
   let neu=0, upd=0, skip=0, hashBad=[];
   for(const b of arr){
@@ -1027,7 +1110,7 @@ async function importMulti(o){
     await dbPut('begehungen', b); ex?upd++:neu++;
   }
   list = (await dbAll('begehungen')).map(migrate); render();
-  alert('Geladen: '+neu+' neu, '+upd+' aktualisiert, '+skip+' übersprungen (auf dem Gerät gleich oder neuer).'+(hashBad.length?'\n\nWARNUNG – Prüfsumme stimmt nicht bei:\n'+hashBad.join('\n'):''));
+  alert('Geladen: '+neu+' neu, '+upd+' aktualisiert, '+skip+' übersprungen (auf dem Gerät gleich oder neuer).'+(objN?'\nPrüfobjekte neu/aktualisiert: '+objN:'')+(hashBad.length?'\n\nWARNUNG – Prüfsumme stimmt nicht bei:\n'+hashBad.join('\n'):''));
 }
 /* ================= Kundenstamm ================= */
 function kundenDaten(){
@@ -1069,7 +1152,7 @@ async function importKundenliste(o){
   alert('Kundenliste geladen: '+o.kunden.length+' Kunden'+(o.stand?' (Stand '+o.stand+')':'')+'.\n\nIn einer Begehung jetzt einfach die Kundennummer eingeben.');
   render();
 }
-if(location.protocol==='file:'){ const s=document.createElement('script'); s.src='kundenliste.js'; s.onload=()=>{ if(typeof view!=='undefined' && view==='list') render(); }; s.onerror=()=>{}; document.head.appendChild(s); }
+if(location.protocol==='file:'){ const s=document.createElement('script'); s.src='kundenliste.js'; s.onload=()=>{ if(typeof view!=='undefined' && ['list','start','kunden'].includes(view)) render(); }; s.onerror=()=>{}; document.head.appendChild(s); }
 
 async function importFile(file){
   try{
@@ -1193,6 +1276,7 @@ function vLoescher(){
   });
   h+=`<datalist id="raumList">${raeume.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>`;
   if(!locked()) h+=`<button class="btn main big" data-a="lAdd">＋ Feuerlöscher hinzufügen</button>`;
+  if(L.length && !locked()) h+=`<button class="btn big" data-a="lFristen">🗂 In Prüffristen übernehmen (mit QR-Codes)</button>`;
   if(L.length) h+=`<button class="btn big" data-a="lListe">🖨 Feuerlöscher-Liste drucken / PDF</button>`;
   return h;
 }
@@ -1273,6 +1357,295 @@ async function uebernehmeAnlagen(src, n){
   if(n.loescher||n.plaene.length) n.log.push({t:nowStamp(), x:'Feuerlöscherliste ('+((n.loescher||[]).length)+') und Pläne ('+n.plaene.length+') übernommen – Zustand neu prüfen'});
 }
 
+/* ================= QR-Code (eigener Encoder, Byte-Modus, Fehlerkorrektur M) ================= */
+const QR = (()=>{
+  const ECC_M=[0,10,16,26,18,24,16,18,22,22,26], BLK_M=[0,1,1,1,2,2,4,4,4,5,5];
+  const raw=v=>{ let r=(16*v+128)*v+64; if(v>=2){ const n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>=7) r-=36; } return r; };
+  const mul=(x,y)=>{ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z&255; };
+  const divisor=d=>{ const r=new Array(d).fill(0); r[d-1]=1; let root=1; for(let i=0;i<d;i++){ for(let j=0;j<d;j++){ r[j]=mul(r[j],root); if(j+1<d) r[j]^=r[j+1]; } root=mul(root,2); } return r; };
+  const remainder=(data,div)=>{ const r=div.map(()=>0); for(const b of data){ const f=b^r.shift(); r.push(0); div.forEach((c,i)=>r[i]^=mul(c,f)); } return r; };
+  function encode(text){
+    const bytes=[...new TextEncoder().encode(text)];
+    let v=1; for(;v<=10;v++){ const cap=Math.floor(raw(v)/8)-ECC_M[v]*BLK_M[v]; const bits=4+(v<10?8:16)+bytes.length*8; if(bits<=cap*8) break; }
+    if(v>10) throw new Error('Text zu lang für QR');
+    const capBytes=Math.floor(raw(v)/8)-ECC_M[v]*BLK_M[v];
+    const bb=[]; const put=(val,n)=>{ for(let i=n-1;i>=0;i--) bb.push((val>>>i)&1); };
+    put(4,4); put(bytes.length, v<10?8:16); bytes.forEach(b=>put(b,8));
+    put(0, Math.min(4, capBytes*8-bb.length)); while(bb.length%8) bb.push(0);
+    const data=[]; for(let i=0;i<bb.length;i+=8){ let x=0; for(let j=0;j<8;j++) x=(x<<1)|bb[i+j]; data.push(x); }
+    for(let p=0xEC; data.length<capBytes; p^=0xEC^0x11) data.push(p);
+    // Blöcke + Fehlerkorrektur
+    const nb=BLK_M[v], el=ECC_M[v], rawCw=Math.floor(raw(v)/8), nShort=nb-rawCw%nb, shortLen=Math.floor(rawCw/nb), div=divisor(el);
+    const blocks=[]; for(let i=0,k=0;i<nb;i++){ const dat=data.slice(k, k+shortLen-el+(i<nShort?0:1)); k+=dat.length; const ecc=remainder(dat,div); if(i<nShort) dat.push(0); blocks.push(dat.concat(ecc)); }
+    const cw=[]; for(let i=0;i<blocks[0].length;i++) blocks.forEach((b,j)=>{ if(i!==shortLen-el || j>=nShort) cw.push(b[i]); });
+    // Matrix
+    const size=v*4+17, M=[...Array(size)].map(()=>Array(size).fill(false)), F=[...Array(size)].map(()=>Array(size).fill(false));
+    const set=(x,y,d)=>{ M[y][x]=d; F[y][x]=true; };
+    for(let i=0;i<size;i++){ set(6,i,i%2===0); set(i,6,i%2===0); }
+    const finder=(x,y)=>{ for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const d=Math.max(Math.abs(dx),Math.abs(dy)), xx=x+dx, yy=y+dy; if(xx>=0&&xx<size&&yy>=0&&yy<size) set(xx,yy,d!==2&&d!==4); } };
+    finder(3,3); finder(size-4,3); finder(3,size-4);
+    if(v>1){ const na=Math.floor(v/7)+2, step=Math.ceil((v*4+4)/(na*2-2))*2, pos=[6]; for(let p=size-7;pos.length<na;p-=step) pos.splice(1,0,p);
+      pos.forEach((a,i)=>pos.forEach((b,j)=>{ if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0)) return; for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) set(a+dx,b+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); })); }
+    const fmt=mask=>{ const d=(0<<3)|mask; let r=d; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const bits=((d<<10)|r)^0x5412; const g=i=>((bits>>>i)&1)!==0;
+      for(let i=0;i<=5;i++) set(8,i,g(i)); set(8,7,g(6)); set(8,8,g(7)); set(7,8,g(8)); for(let i=9;i<15;i++) set(14-i,8,g(i));
+      for(let i=0;i<8;i++) set(size-1-i,8,g(i)); for(let i=8;i<15;i++) set(8,size-15+i,g(i)); set(8,size-8,true); };
+    fmt(0);
+    if(v>=7){ let r=v; for(let i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); const bits=(v<<12)|r; for(let i=0;i<18;i++){ const bit=((bits>>>i)&1)!==0, a=size-11+i%3, b=Math.floor(i/3); set(a,b,bit); set(b,a,bit); } }
+    let i=0; for(let right=size-1;right>=1;right-=2){ if(right===6) right=5; for(let vert=0;vert<size;vert++) for(let j=0;j<2;j++){ const x=right-j, up=((right+1)&2)===0, y=up?size-1-vert:vert; if(!F[y][x] && i<cw.length*8){ M[y][x]=((cw[i>>>3]>>>(7-(i&7)))&1)!==0; i++; } } }
+    const maskFn=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+    const apply=m=>{ for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(!F[y][x] && maskFn[m](x,y)) M[y][x]=!M[y][x]; };
+    const penalty=()=>{ let p=0, dark=0;
+      for(let y=0;y<size;y++){ let run=1; for(let x=1;x<size;x++){ if(M[y][x]===M[y][x-1]){ run++; if(run===5) p+=3; else if(run>5) p++; } else run=1; } }
+      for(let x=0;x<size;x++){ let run=1; for(let y=1;y<size;y++){ if(M[y][x]===M[y-1][x]){ run++; if(run===5) p+=3; else if(run>5) p++; } else run=1; } }
+      for(let y=0;y<size-1;y++) for(let x=0;x<size-1;x++){ const c=M[y][x]; if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1]) p+=3; }
+      M.forEach(r=>r.forEach(c=>{ if(c) dark++; })); p+=Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10; return p; };
+    let best=0, bp=Infinity; for(let m=0;m<8;m++){ apply(m); fmt(m); const p=penalty(); if(p<bp){ bp=p; best=m; } apply(m); }
+    apply(best); fmt(best);
+    return M;
+  }
+  function svg(text, px){
+    const M=encode(text), n=M.length, q=4; let d='';
+    M.forEach((r,y)=>r.forEach((c,x)=>{ if(c) d+=`M${x+q},${y+q}h1v1h-1z`; }));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*q} ${n+2*q}" width="${px||120}" height="${px||120}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return {encode, svg};
+})();
+
+/* ================= Prüfobjekte, Prüffristen, Türprüfung ================= */
+let objekte = [], selKunde = '', curObj = null, prIdx = -1;
+const ERG = {io:['i.O.','#1d7a34'], m:['Mangel','#e07000'], g:['Gefahr – sofort','#C1272D'], e:['entfällt','#777'], h:['Prüfhemmnis','#6a4c93']};
+const TUER_FELDER = [
+  ['klasse','Art / Klasse','sel',['T30 / EI2 30-C','T30-RS (feuer- und rauchdicht)','T60 / EI2 60-C','T90 / EI2 90-C','RS (Rauchschutztür)','Feuerschutztor','Sonstige / unklar']],
+  ['fluegel','Flügel','sel',['1-flügelig','2-flügelig']],
+  ['fsa','Feststellanlage','sel',['nein','ja']],
+  ['hersteller','Hersteller','text'],
+  ['zulassung','Zulassung / Kennzeichnung','text'],
+  ['baujahr','Baujahr','text'],
+  ['typ','Typdetails / Material / Serie / Nachweise','text']];
+const TUER_KRIT = [
+ ['A  Kennzeichnung und Zulassung',[
+  ['A1','Kennzeichnung / Identität: dauerhaftes Typenschild bzw. Produktkennzeichnung vorhanden, lesbar und eindeutig dieser Tür zugeordnet. Hersteller, Typ/Baureihe, Feuerwiderstandsklasse und ggf. Rauchschutz-/Selbstschließklassifizierung erfassen.','Hörmann Anleitung; konkreter Verwendbarkeitsnachweis'],
+  ['A2','Türtyp und Anforderung identifiziert: Stahl oder Aluminium, ein- oder zweiflügelig, T30 bzw. EI₂ 30, ggf. Rauchschutz und Selbstschließung. Abgleich mit Bau-/Objektunterlagen; „T30“ allein ist keine ausreichende Typidentifikation.','Hörmann Anleitung; Zulassung/Leistungserklärung; Objektunterlagen'],
+  ['A3','Unterlagen geprüft: passende Hörmann-Montage-/Betriebs-/Wartungsanleitung, Zulassung/abZ/aBG oder Leistungserklärung/CE-Unterlagen (je nach Produktgeneration), Einbaubestätigung sowie ggf. Feststellanlagen-Unterlagen vorhanden oder angefordert.','ASR A1.7 Nr. 10; Hörmann Anleitung; konkreter Nachweis'],
+  ['A4','Keine erkennbaren unzulässigen Änderungen: zusätzliche Bohrungen/Ausschnitte, nachträglich veränderte Beschläge, Schloss, Verglasung, Dichtungen oder elektrische Komponenten. Jede Abweichung gegen den konkreten Verwendbarkeitsnachweis bewerten und dokumentieren.','Konkrete Zulassung/Leistungserklärung; Hörmann Anleitung']]],
+ ['B  Türblatt, Zarge und Verglasung',[
+  ['B1','Türflügel/Türblatt und Rahmen/Zarge: Sichtprüfung auf mechanische Schäden, Verformungen, Risse, Korrosion und Oberflächenschäden. Türblatt sitzt ohne erkennbare Verwindung oder Schleifen im Rahmen.','Hörmann Wartung 14.1 Allgemeiner Zustand'],
+  ['B2','Zarge und sichtbarer Wandanschluss: keine gelösten Befestigungen, Risse, offenen/ausgebrochenen Anschlussfugen oder erkennbaren Bewegungen. Keine Bauteile demontieren; verdeckte Befestigung nur anhand Unterlagen/zugänglicher Sicht prüfen.','Hörmann Montage-/Wartungsanleitung; konkrete Zulassung'],
+  ['B3','Bänder/Scharniere: Befestigung und Schrauben fest; kein auffälliges Spiel, Verschleiß oder Schaden; Türflügel hängt korrekt. Hörmann nennt die beschriebenen Anschraub-/Rollenbänder wartungsfrei: Türbänder nicht schmieren. Bei Auffälligkeiten Fachinstandsetzung veranlassen.','Hörmann Wartung 14.3'],
+  ['B4','Verglasung/Füllung (falls vorhanden): keine Risse oder Beschädigungen; Glasleisten, Halterungen und sichtbare Befestigungen vollständig und fest. Scheibentyp/Glasaufbau nur anhand Kennzeichnung bzw. Produktunterlagen verifizieren.','Konkrete Zulassung/Leistungserklärung; Hörmann Anleitung']]],
+ ['C  Dichtungen',[
+  ['C1','Dichtungen: vorhandene Anschlag-, Rauchschutz- und ggf. Bodendichtungen vollständig, fest, unbeschädigt und nicht unzulässig verschlissen. Beschädigte/fehlende Dichtungen als Mangel aufnehmen.','Hörmann Wartung 14.4'],
+  ['C2','Rauchschutz (nur wenn gefordert/klassifiziert): Dichtungen liegen bei geschlossener Tür umlaufend gleichmäßig an; keine sichtbaren Unterbrechungen oder Verformungen. Rauchschutzanforderung anhand Türkennzeichnung/Unterlagen bestätigen.','Hörmann Wartung 14.4; konkreter Rauchschutznachweis'],
+  ['C3','Absenkbare Bodendichtung/Bodenanschluss (nur wenn vorhanden bzw. für Rauchschutz erforderlich): Dichtung fährt beim Schließen aus und liegt über die erforderliche Flügelbreite an. Hörmann: Bodenabdichtung kann bei ausschließlich gefordertem Feuerschutz entfallen; konkrete Ausführung beachten.','Hörmann Wartung 14.4; konkrete Tür-/Rauchschutzunterlagen']]],
+ ['D  Selbstschließung und Verriegelung',[
+  ['D1','Schloss, Falle und Schließblech: Befestigungsschrauben fest; keine Hindernisse; Schließfunktion und Fallenspiel prüfen. Falle rastet beim Schließen sicher ein. Hörmann weist darauf hin, dass zu großes Fallenspiel die Dichtigkeit beeinträchtigen kann.','Hörmann Wartung 14.1'],
+  ['D2','Schließmittel/Türschließer: falls vorhanden, Befestigung an Türflügel und Rahmen fest; keine sichtbaren Schäden/Undichtigkeiten; Gestänge/Gleitschiene und bewegliche Teile vollständig. Einstellungen nur anhand der zum eingebauten Schließer gehörenden Anleitung.','Hörmann Wartung, Schließmittel; Schließer-Herstelleranleitung'],
+  ['D3','Selbstschließung: Tür aus geeigneter Öffnungsstellung selbsttätig schließen lassen. Hörmann-Wartungsanleitung 01/2025 nennt als Funktionskriterium: Die Tür muss ab einem Öffnungswinkel von mindestens 10° selbsttätig zulaufen und die Falle muss einrasten. Gilt nur nach Abgleich mit der konkreten Baureihe.','Hörmann Anleitung 5002575 (5434099), Wartung, S. 21; Typabgleich'],
+  ['D4','Schließzeit messen: Hörmann-Anleitung 01/2025 nennt für die dort erfassten Ausführungen: aus 90° Öffnungswinkel innerhalb 5 ± 2 Sekunden gleichmäßig und sanft schließen. Messwert in Sekunden eintragen. Nur anwenden, wenn diese Anleitung zur konkreten Tür passt; sonst Herstellerwert/Anleitung dokumentieren.','Hörmann Anleitung 5002575 (5434099), Wartung, S. 21; konkrete Baureihe prüfen','mess'],
+  ['D5','Schließablauf: Tür schließt vollständig und gleichmäßig, ohne Schleifen, Anschlagen, Blockieren oder unkontrolliertes Zuschlagen; Falle rastet ein. Schließzeit und Abweichungen dokumentieren; nicht nur „Tür fällt zu“ bewerten.','Hörmann Wartungsanleitung; konkrete Zulassung/Schließeranleitung']]],
+ ['E  Beschläge und Fluchtweg',[
+  ['E1','Drücker/Beschläge/Zylinder: vollständig, fest, unbeschädigt und funktionsfähig; Ausführung entspricht der Türzulassung/Produktunterlage. Profilzylinder nicht mit Öl oder Graphit behandeln; nur geeignetes Spezialpflegemittel gemäß Hörmann-Anleitung.','Hörmann Anleitung, Beschläge/Wartung; Produktnachweis'],
+  ['E2','Zweiflügelige Tür (falls vorhanden): Stand- und Gangflügel, Schließfolgeregelung, Mitnehmer/Schließfolgeregler und Verriegelung prüfen. Beide Flügel schließen in richtiger Reihenfolge vollständig; andernfalls „Mangel“.','Konkrete Zulassung; Beschlag-/Schließfolgeregler-Anleitung'],
+  ['E3','Flucht-/Rettungswegfunktion (falls gefordert): Öffnung von der vorgesehenen Fluchtseite entsprechend Nutzung und Ausstattung möglich. Panik-/Notausgangsverschluss und elektrische Verriegelungen nur anhand der jeweiligen Produkt-/Zulassungsunterlagen prüfen.','ASR A2.3; EN 179/EN 1125 soweit einschlägig; Produktnachweis'],
+  ['E4','Freier Schließbereich und bestimmungsgemäßer Betrieb: Tür wird nicht verkeilt/festgebunden; keine Gegenstände behindern Schließen oder Öffnen; Schwenkbereich frei. Vorhandene Schilder und Betriebsanweisungen stimmen mit der Nutzung überein.','ASR A1.7; ASR A2.3; Hörmann Anleitung']]],
+ ['F  Feststellanlage (falls vorhanden)',[
+  ['F1','Feststellanlage (nur falls vorhanden): Anlagen-/Gerätekennzeichnung und DIBt-abZ/aBG-Nummer aufnehmen; Gerätekombination mit dem genehmigten Anlagentyp und der zugehörigen Wartungsanleitung abgleichen.','Konkrete DIBt-abZ/aBG; Anlagenunterlagen'],
+  ['F2','Feststellanlage: Melder, Energieversorgung, Feststellvorrichtung, Handauslösung und Leitungen augenscheinlich vollständig/unbeschädigt; Komponenten und Einbauposition mit der Anlagenzulassung abgleichen.','Konkrete DIBt-abZ/aBG; DIN 14677-1; Anlagenanleitung'],
+  ['F3','Feststellanlage: Auslösung über die vorgesehenen automatischen Auslöseeinrichtungen und Handauslösung prüfen; Feststellung wird aufgehoben und Tür schließt selbsttätig vollständig. Nur im zulässigen Prüfumfang und nach konkreter Anlagenanleitung durchführen.','Konkrete DIBt-abZ/aBG; DIN 14677-1; Anlagenanleitung'],
+  ['F4','Feststellanlage: Betreiber-Funktionskontrollen dokumentiert? Intervall nach konkreter abZ/aBG: häufig monatlich; vierteljährlich nur, wenn die konkrete Genehmigung dies nach zwölf mängelfreien Monatsprüfungen ausdrücklich zulässt. Nachweise einsehen.','Konkrete DIBt-abZ/aBG; DIN 14677-1'],
+  ['F5','Feststellanlage: jährliche Prüfung und Wartung des Zusammenwirkens aller Geräte innerhalb max. zwölf Monaten dokumentiert und durch Fachmann/ausgebildete Person durchgeführt; kürzere Vorgaben der konkreten Genehmigung beachten.','Konkrete DIBt-abZ/aBG; DIN 14677-1']]],
+ ['G  Betrieb und Dokumentation',[
+  ['G1','Vollständige technische Dokumentation vorhanden/eingesehen: Türtyp, Verwendbarkeitsnachweis, Betriebs-/Wartungsanleitung und ggf. FSA-Unterlagen eindeutig zugeordnet. Fehlende Unterlagen als Abweichung/Prüfhemmnis dokumentieren.','ASR A1.7 Nr. 10; Hörmann Anleitung'],
+  ['G2','Vorherige Prüf-/Wartungsnachweise, Betreiberkontrollen und bekannte Mängel eingesehen. Wartungsintervall nach Hörmann: mindestens jährlich; bei starker Beanspruchung dreimal jährlich oder öfter. Die 2025-Anleitung nennt spätestens nach 50.000 Schließungen; konkrete Türunterlage und Nutzung maßgeblich.','Hörmann Anleitung 5002575 (5434099), Sicherheitshinweise/Wartung; Betreiberunterlagen'],
+  ['G3','Prüfung nachvollziehbar dokumentiert: Datum, Prüfer/Qualifikation, Türidentifikation, Unterlagen/Prüfumfang, Status je Kriterium, Messwerte, Mängel, Priorität, Frist, Maßnahmen, Fotos und Betreiberübergabe.','ASR A1.7 Nr. 10.2; Hörmann Wartungsanleitung']]]];
+const ARTEN = {
+  tuer:{name:'Brandschutztür / Rauchschutztür', kurz:'T', iv:12, felder:TUER_FELDER, krit:TUER_KRIT,
+    anweisung:'Tür eindeutig identifizieren (Typenschild fotografieren), Unterlagen abgleichen, Sicht- und Bauteilprüfung, Funktionsprüfung mit Schließzeit, ggf. Feststellanlage separat nach DIBt-Genehmigung. Nicht vorhandene Ausstattung = „entfällt“. Hörmann: Türbänder nicht schmieren, Profilzylinder nie mit Öl/Graphit. Keine Änderungen/Einstellarbeiten ohne Zulassungs-/Herstellergrundlage. Wartung mindestens jährlich, bei starker Beanspruchung öfter.'},
+  loescher:{name:'Feuerlöscher', kurz:'F', iv:24, felder:[['mittel','Löschmittel / Inhalt','text'],['le','Löschvermögen (z. B. 43A 233B)','text'],['hersteller','Hersteller / Baujahr','text']],
+    krit:[['Kontrolle Feuerlöscher (Betreiber / BSB)',[['FL1','Standort mit Brandschutzzeichen F001 gekennzeichnet und gut sichtbar','ASR A1.3, ASR A2.2'],['FL2','Frei zugänglich, nicht verstellt','ASR A2.2'],['FL3','Halterung fest; Griffhöhe ca. 0,80–1,20 m','ASR A2.2'],['FL4','Plombe / Sicherung vorhanden','DIN 14406-4'],['FL5','Keine Beschädigung oder Korrosion; Schlauch und Löschpistole in Ordnung','DIN 14406-4'],['FL6','Manometer im grünen Bereich (falls vorhanden)','Herstellerangabe'],['FL7','Prüfplakette gültig (Prüfung durch Sachkundigen max. alle 2 Jahre)','ASR A2.2, DIN 14406-4'],['FL8','Bedienungsanleitung am Gerät lesbar','DIN EN 3']]]],
+    anweisung:'Sichtkontrolle durch den Brandschutzbeauftragten. Instandhaltung und Prüfung selbst erfolgen durch Sachkundige nach DIN 14406-4 (spätestens alle 2 Jahre).'},
+  notlicht:{name:'Sicherheitsbeleuchtung / Rettungszeichenleuchten', kurz:'NL', iv:12, felder:[['system','System (Einzelbatterie / Zentralbatterie)','text']],
+    krit:[['Kontrolle Sicherheitsbeleuchtung',[['NL1','Leuchten vorhanden, unbeschädigt, Rettungszeichen gut erkennbar','ASR A3.4/7, ASR A1.3'],['NL2','Funktions-/Selbsttest ohne Störung','DIN EN 50172'],['NL3','Prüfbuch geführt (Funktionsprüfungen dokumentiert)','DIN EN 50172'],['NL4','Jährliche Prüfung der Bemessungsbetriebsdauer durch Elektrofachkraft nachgewiesen','DIN EN 50172, DIN VDE 0100-560']]]],
+    anweisung:'Sichtkontrolle und Prüfbuch einsehen. Elektrische Prüfungen nur durch Elektrofachkraft.'},
+  hydrant:{name:'Wandhydrant', kurz:'WH', iv:12, felder:[['typ','Typ (F / S, Schlauchlänge)','text']],
+    krit:[['Kontrolle Wandhydrant',[['WH1','Schrank mit F002 gekennzeichnet und frei zugänglich','ASR A1.3, DIN 14462'],['WH2','Schlauch und Strahlrohr vollständig, keine Beschädigung','DIN EN 671-3'],['WH3','Keine Undichtigkeit, Ventil zugänglich','DIN 14462'],['WH4','Instandhaltung innerhalb der letzten 12 Monate nachgewiesen (Plakette)','DIN 14462, DIN EN 671-3']]]],
+    anweisung:'Sichtkontrolle. Instandhaltung jährlich durch Fachkundigen.'},
+  rwa:{name:'Rauch- und Wärmeabzug (RWA)', kurz:'RWA', iv:12, felder:[],
+    krit:[['Kontrolle RWA',[['RW1','Auslösetaster gekennzeichnet und zugänglich','DIN 18232-2'],['RW2','Öffnungsflächen und Zuluft frei','DIN 18232-2'],['RW3','Wartung innerhalb der letzten 12 Monate nachgewiesen','DIN 18232-2, Herstellerangabe']]]],
+    anweisung:'Sichtkontrolle und Wartungsnachweis einsehen.'},
+  bma:{name:'Brandmeldeanlage (BMA)', kurz:'BMA', iv:3, felder:[],
+    krit:[['Kontrolle BMA',[['BM1','Betriebsbuch geführt','DIN 14675, DIN VDE 0833-1'],['BM2','Inspektion vierteljährlich und Wartung jährlich nachgewiesen','DIN VDE 0833-1'],['BM3','Melder frei, nicht abgedeckt; Freiraum um Melder eingehalten','DIN VDE 0833-2'],['BM4','Handfeuermelder zugänglich und gekennzeichnet','DIN 14675'],['BM5','Feuerwehr-Laufkarten aktuell','DIN 14675']]]],
+    anweisung:'Betriebsbuch und Nachweise einsehen, Sichtkontrolle.'},
+  elektro:{name:'Elektroprüfung (DGUV V3)', kurz:'E', iv:12, felder:[],
+    krit:[['Kontrolle Elektroprüfung',[['E1','Prüfung ortsveränderlicher Betriebsmittel fristgerecht (Prüfplaketten)','DGUV Vorschrift 3, BetrSichV'],['E2','Prüfung ortsfester Anlagen fristgerecht nachgewiesen','DGUV Vorschrift 3'],['E3','Keine beschädigten Leitungen, keine hintereinander gesteckten Mehrfachsteckdosen','DGUV Vorschrift 3']]]],
+    anweisung:'Nachweise einsehen und Sichtkontrolle. Prüffristen nach Gefährdungsbeurteilung.'},
+  unterweisung:{name:'Brandschutzunterweisung', kurz:'U', iv:12, felder:[],
+    krit:[['Kontrolle Unterweisung',[['U1','Unterweisung aller Beschäftigten durchgeführt (mind. jährlich)','ArbSchG § 12, DGUV Vorschrift 1 § 4'],['U2','Teilnehmerliste unterschrieben','DGUV Vorschrift 1'],['U3','Inhalte nach Brandschutzordnung Teil B','DIN 14096'],['U4','Neue Beschäftigte vor Arbeitsaufnahme unterwiesen','ArbSchG § 12']]]],
+    anweisung:'Nachweise einsehen.'},
+  raeumung:{name:'Räumungsübung', kurz:'RÜ', iv:12, felder:[],
+    krit:[['Kontrolle Räumungsübung',[['R1','Räumungsübung durchgeführt','ASR A2.3'],['R2','Räumungszeit dokumentiert','ASR A2.3'],['R3','Sammelstelle erreicht, Vollzähligkeit geprüft','Brandschutzordnung'],['R4','Auswertung und Maßnahmen dokumentiert','ArbSchG § 3']]]],
+    anweisung:'Übung planen, beobachten, auswerten.'},
+  sonst:{name:'Sonstiges Prüfobjekt', kurz:'S', iv:12, felder:[], krit:[['Kontrolle',[['S1','Kontrolle ohne Befund','']]]], anweisung:''}
+};
+const kKey = s=>String(s||'').trim().toLowerCase();
+function addMonthsD(iso,n){ if(!iso) return ''; const d=new Date(iso+'T12:00:00'); const day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+(+n||0)); const last=new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); d.setDate(Math.min(day,last)); return isoDate(d); }
+const oNext = o=>o.letzte ? addMonthsD(o.letzte, o.iv) : '';
+function oStatus(o){ const n=oNext(o); if(!n) return 'neu'; if(n<today()) return 'rot'; if(n<=addDays(today(),30)) return 'gelb'; return 'gruen'; }
+const ST_COL = {rot:'#C1272D', gelb:'#e0a800', gruen:'#1d7a34', neu:'#888'};
+const ST_TXT = {rot:'überfällig', gelb:'bald fällig', gruen:'in Ordnung', neu:'noch nie geprüft'};
+const dot = st=>`<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${ST_COL[st]};vertical-align:-2px;margin-right:6px"></span>`;
+const appUrl = ()=> /^https?:$/.test(location.protocol) && location.hostname!=='127.0.0.1' && location.hostname!=='localhost' ? location.origin+location.pathname : 'https://weinand112.github.io/begehung/';
+async function saveObj(o){ o.updated=Date.now(); await dbPut('objekte', o); const i=objekte.findIndex(x=>x.id===o.id); if(i<0) objekte.push(o); else objekte[i]=o; }
+function alleKunden(){
+  const m=new Map(); const add=(name,kdnr)=>{ if(!String(name||'').trim()) return; const k=kKey(name); if(!m.has(k)) m.set(k,{name:String(name).trim(),kdnr:kdnr||''}); else if(kdnr && !m.get(k).kdnr) m.get(k).kdnr=kdnr; };
+  kundenListe().forEach(k=>add(k.firma,k.kdnr)); list.forEach(b=>add(b.kunde,b.kdnr)); objekte.forEach(o=>add(o.kunde,o.kdnr));
+  return [...m.values()].sort((a,b)=>a.name.localeCompare(b.name,'de'));
+}
+function vFristen(){
+  if(!objekte.length) return `<div class="card"><h2 style="margin-top:0">Prüffristen</h2><p class="muted">Noch keine Prüfobjekte. Hier verwaltest du Türen, Feuerlöscher, Notlicht usw. mit Prüffristen, Checklisten und QR-Codes.</p><button class="btn" data-a="objekte">🗂 Prüfobjekte &amp; QR-Codes</button></div>`;
+  const c={rot:0,gelb:0,gruen:0,neu:0}; objekte.forEach(o=>c[oStatus(o)]++);
+  const due=objekte.filter(o=>['rot','gelb','neu'].includes(oStatus(o))).sort((a,b)=>(oNext(a)||'0').localeCompare(oNext(b)||'0')).slice(0,10);
+  return `<div class="card"><h2 style="margin-top:0">Prüffristen</h2>
+   <div class="kpi"><div><b style="color:${ST_COL.rot}">${c.rot}</b>überfällig</div><div><b style="color:${ST_COL.gelb}">${c.gelb}</b>in 30 Tagen</div><div><b style="color:${ST_COL.gruen}">${c.gruen}</b>in Ordnung</div><div><b>${c.neu}</b>ungeprüft</div></div>
+   ${due.map(o=>`<div class="item" style="padding:8px 0;border-bottom:1px solid #eee;cursor:pointer" data-a="oOpen" data-id="${o.id}"><div class="grow">${dot(oStatus(o))}<b>${esc(o.kunde)}</b> · ${esc(o.nr)} ${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}<br><span class="small muted">${esc(o.standort||'')} · ${oNext(o)?'fällig '+esc(fmtD(oNext(o))):'noch nie geprüft'}</span></div></div>`).join('')}
+   <div class="btns" style="margin-top:8px"><button class="btn" data-a="objekte" style="flex:1">🗂 Prüfobjekte &amp; QR-Codes</button><button class="btn" data-a="scan" style="flex:1">📷 QR scannen</button></div></div>`;
+}
+function vObjekte(){
+  const ks=alleKunden(); if(!selKunde && ks.length) selKunde=ks[0].name;
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
+  let h=`<div class="bar"><button data-a="start">← Start</button><h1>Prüfobjekte</h1><button data-a="scan">📷 Scan</button></div><main>
+   <div class="card"><label class="f"><span>Kunde</span><select id="okunde">${ks.map(k=>`<option ${kKey(k.name)===kKey(selKunde)?'selected':''}>${esc(k.name)}</option>`).join('')}<option value="__neu">+ anderer Kunde …</option></select></label>
+   <label class="f"><span>Neues Prüfobjekt</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([k,a])=>`<option value="${k}">${esc(a.name)} (alle ${a.iv} Monate)</option>`).join('')}</select></label>
+   ${O.length?`<div class="btns"><button class="btn" data-a="etiketten" style="flex:1">🏷 QR-Etiketten drucken</button><button class="btn" data-a="oliste" style="flex:1">🖨 Prüfliste drucken</button></div>`:''}</div>`;
+  if(!O.length) h+=`<p class="muted" style="padding:0 6px">Für diesen Kunden gibt es noch keine Prüfobjekte. Oben eine Art wählen.</p>`;
+  let last='';
+  O.forEach(o=>{ if(o.art!==last){ last=o.art; h+=`<h2 style="margin:16px 4px 6px">${esc(ARTEN[o.art]?ARTEN[o.art].name:o.art)}</h2>`; }
+    const st=oStatus(o); h+=`<div class="card item" style="cursor:pointer;margin-bottom:8px" data-a="oOpen" data-id="${o.id}"><div class="grow">${dot(st)}<b>${esc(o.nr)}</b> ${esc(o.standort||'')}<br><span class="small muted">${ST_TXT[st]} · letzte Prüfung ${o.letzte?esc(fmtD(o.letzte)):'–'} · nächste ${oNext(o)?esc(fmtD(oNext(o))):'–'}${o.entwurf?' · <b>Prüfung begonnen</b>':''}</span></div></div>`; });
+  return h+'</main>';
+}
+function neuesObjekt(art){
+  const A=ARTEN[art]; if(!A || !selKunde) return;
+  const same=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde) && o.art===art);
+  const n=same.reduce((mx,o)=>Math.max(mx, parseInt(String(o.nr).replace(/\D/g,''))||0),0)+1;
+  const k=alleKunden().find(x=>kKey(x.name)===kKey(selKunde))||{};
+  const o={id:uid(), kunde:selKunde, kdnr:k.kdnr||'', art, nr:A.kurz+'-'+pad(n), standort:'', iv:A.iv, letzte:'', bem:'', daten:{}, historie:[], created:Date.now()};
+  saveObj(o).then(()=>{ curObj=o; view='objekt'; render(); });
+}
+function prNeu(o){ return {id:uid(), datum:today(), durch:DURCH, erg:{}, notiz:{}, mess:{}, plakette:'', fazit:'', start:nowStamp()}; }
+function urteil(o,p){
+  const A=ARTEN[o.art]; const all=[]; A.krit.forEach(g=>g[1].forEach(k=>all.push(k[0])));
+  const c={io:0,m:0,g:0,e:0,h:0,o:0}; all.forEach(k=>c[p.erg[k]||'o']++);
+  let txt = c.o ? 'Prüfung unvollständig' : c.g ? 'Gefahr – sofort sichern / sperren' : c.m ? 'Mängel – Instandsetzung erforderlich' : c.h ? 'Prüfung eingeschränkt (Prüfhemmnis)' : 'ohne Mängel';
+  return {c, n:all.length, txt, col: c.o?'#888':c.g?'#C1272D':c.m?'#e07000':c.h?'#6a4c93':'#1d7a34'};
+}
+function vObjekt(){
+  const o=curObj; if(!o){ view='objekte'; return vObjekte(); }
+  const A=ARTEN[o.art]||ARTEN.sonst, st=oStatus(o), p=o.entwurf;
+  const fld2=(k,l,t,opts)=> t==='sel' ? `<label class="f"><span>${esc(l)}</span><select data-od="${k}"><option value=""></option>${opts.map(x=>`<option ${o.daten[k]===x?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`
+    : `<label class="f"><span>${esc(l)}</span><input type="text" data-od="${k}" value="${esc(o.daten[k]||'')}"></label>`;
+  let h=`<div class="bar"><button data-a="objekte">← Objekte</button><h1>${esc(o.nr)} · ${esc(o.kunde)}</h1></div><main>
+   <div class="card"><p style="margin:0 0 8px">${dot(st)}<b>${ST_TXT[st]}</b> · nächste Prüfung ${oNext(o)?'<b>'+esc(fmtD(oNext(o)))+'</b>':'–'}</p>
+    <div class="row2"><label class="f"><span>Nr. / ID</span><input type="text" data-of="nr" value="${esc(o.nr)}"></label><label class="f"><span>Prüfintervall (Monate)</span><input type="number" min="1" data-of="iv" value="${esc(o.iv)}"></label></div>
+    <label class="f"><span>Standort (Geschoss, Raum)</span><input type="text" data-of="standort" value="${esc(o.standort)}"></label>
+    <div class="row2">${A.felder.map(f=>fld2(f[0],f[1],f[2],f[3])).join('')}</div>
+    <div class="row2"><label class="f"><span>Letzte Prüfung</span><input type="date" data-of="letzte" value="${esc(o.letzte)}"></label><label class="f"><span>Bemerkung</span><input type="text" data-of="bem" value="${esc(o.bem)}"></label></div>
+    <div style="display:flex;gap:12px;align-items:center"><div>${QR.svg(appUrl()+'#o='+o.id,110)}</div><p class="small muted" style="margin:0">QR-Code dieses Objekts. Mit „QR-Etiketten drucken“ als Aufkleber ausdrucken und am Objekt anbringen.</p></div>
+   </div>`;
+  if(!p){
+    h+=`<button class="btn main big" data-a="prStart">▶ Prüfung starten</button>`;
+  } else {
+    const u=urteil(o,p);
+    h+=`<div class="card"><h2 style="margin-top:0">Prüfung vom ${esc(fmtD(p.datum))}</h2>${A.anweisung?`<div class="warnbox" style="font-size:14px"><b>Kontrollanweisung:</b> ${esc(A.anweisung)}</div>`:''}
+     <div class="row2"><label class="f"><span>Datum</span><input type="date" data-pr="datum" value="${esc(p.datum)}"></label><label class="f"><span>Prüfer</span><input type="text" data-pr="durch" value="${esc(p.durch)}"></label></div>
+     <p style="margin:6px 0"><b>${u.n-u.c.o} von ${u.n}</b> bewertet · <span style="color:${u.col};font-weight:700">${esc(u.txt)}</span></p>
+     <button class="btn" data-a="prRestIO">✓ Alle offenen Kriterien auf i.O.</button></div>`;
+    A.krit.forEach(g=>{ h+=`<div class="card"><h3 style="margin-top:0">${esc(g[0])}</h3>`;
+      g[1].forEach(k=>{ const e=p.erg[k[0]]||''; h+=`<div style="padding:8px 0;border-bottom:1px solid #eee"><b>${esc(k[0])}</b> ${esc(k[1])}${k[2]?`<br><span class="small muted">${esc(k[2])}</span>`:''}
+        <div class="chips" style="margin:6px 0">${Object.entries(ERG).map(([ek,ev])=>`<button class="${e===ek?'on':''}" style="${e===ek?'background:'+ev[1]+';border-color:'+ev[1]:''}" data-a="prErg" data-k="${k[0]}" data-v="${ek}">${ev[0]}</button>`).join('')}</div>
+        ${k[3]==='mess'?`<label class="f" style="margin:0 0 6px"><span>Messwert Schließzeit (Sekunden)</span><input type="text" inputmode="decimal" data-pm="${k[0]}" value="${esc(p.mess[k[0]]||'')}"></label>`:''}
+        ${e&&e!=='io'?`<input type="text" data-pn="${k[0]}" value="${esc(p.notiz[k[0]]||'')}" placeholder="${e==='e'?'kurze Begründung':'Mangel / genaue Stelle / Maßnahme'}">`:''}</div>`; });
+      h+=`</div>`; });
+    h+=`<div class="card"><div class="f"><span>Prüfplakette angebracht</span><div class="chips">${['ja','nein','entfällt'].map(x=>`<button class="${p.plakette===x?'on':''}" data-a="prPlak" data-v="${x}">${x}</button>`).join('')}</div></div>
+     <label class="f"><span>Zusammenfassung / Maßnahmen</span><textarea data-pr="fazit" rows="3">${esc(p.fazit)}</textarea></label>
+     <div class="btns"><button class="btn main" data-a="prSave" style="flex:2" ${u.c.o?'disabled':''}>✔ Prüfung abschließen</button><button class="btn warn" data-a="prCancel" style="flex:1">Verwerfen</button></div>
+     ${u.c.o?`<p class="small muted">Abschließen geht, sobald alle ${u.n} Kriterien bewertet sind (noch ${u.c.o}).</p>`:''}</div>`;
+  }
+  if((o.historie||[]).length){ h+=`<div class="card"><h2 style="margin-top:0">Prüfhistorie</h2>${o.historie.slice().reverse().map((x,ri)=>{ const i=o.historie.length-1-ri; return `<div class="item" style="padding:8px 0;border-bottom:1px solid #eee"><div class="grow"><b>${esc(fmtD(x.datum))}</b> · <span style="color:${x.col};font-weight:700">${esc(x.urteil)}</span><br><span class="small muted">${esc(x.durch)}${x.maengel?' · '+esc(x.maengel.slice(0,90)):''}</span></div><button class="btn" style="width:auto;margin:0" data-a="prPrint" data-i="${i}">🖨</button></div>`; }).join('')}</div>`; }
+  h+=`<button class="btn warn big" data-a="oDel">Prüfobjekt löschen</button></main>`;
+  return h;
+}
+function prProtokoll(o,x){
+  const A=ARTEN[o.art]||ARTEN.sonst;
+  const rows=A.krit.map(g=>`<tr class="grp"><td colspan="3">${esc(g[0])}</td></tr>`+g[1].map(k=>{ const e=x.erg[k[0]]; return `<tr><td class="c"><b>${esc(k[0])}</b></td><td>${esc(k[1])}${k[2]?`<br><span class="small">${esc(k[2])}</span>`:''}${x.mess&&x.mess[k[0]]?`<br><b>Messwert: ${esc(x.mess[k[0]])} s</b>`:''}${x.notiz&&x.notiz[k[0]]?`<br><i>${esc(x.notiz[k[0]])}</i>`:''}</td><td style="width:90px;font-weight:700;color:${e?ERG[e][1]:'#000'}">${e?ERG[e][0]:''}</td></tr>`; }).join('')).join('');
+  const daten=A.felder.map(f=>o.daten[f[0]]?`<tr><td class="k">${esc(f[1])}</td><td>${esc(o.daten[f[0]])}</td></tr>`:'').join('');
+  return `<div class="report">
+   ${kopf('Prüfprotokoll '+esc(A.name),esc(o.kunde)+(o.standort?' · '+esc(o.standort):''),'Objekt '+esc(o.nr)+'<br>'+esc(fmtD(x.datum)))}
+   <table><tr><td class="k">Kunde</td><td>${esc(o.kunde)}${o.kdnr?' (Kd.-Nr. '+esc(o.kdnr)+')':''}</td></tr><tr><td class="k">Objekt-Nr. / Standort</td><td>${esc(o.nr)} · ${esc(o.standort)}</td></tr>${daten}
+    <tr><td class="k">Prüfdatum / Prüfer</td><td>${esc(fmtD(x.datum))} · ${esc(x.durch)}</td></tr><tr><td class="k">Nächste Prüfung</td><td>${esc(fmtD(addMonthsD(x.datum,o.iv)))} (Intervall ${esc(o.iv)} Monate)</td></tr></table>
+   <h4>PRÜFKRITERIEN</h4><table><thead><tr><th class="c">Nr.</th><th>Prüfkriterium / Grundlage</th><th>Ergebnis</th></tr></thead>${rows}</table>
+   <h4 class="avoid">GESAMTURTEIL</h4><table class="avoid"><tr><td class="k">Ergebnis</td><td style="font-weight:700;color:${x.col}">${esc(x.urteil)}</td></tr><tr><td class="k">Prüfplakette angebracht</td><td>${esc(x.plakette||'')}</td></tr>${x.fazit?`<tr><td class="k">Zusammenfassung / Maßnahmen</td><td>${esc(x.fazit).replace(/\n/g,'<br>')}</td></tr>`:''}</table>
+   ${o.art==='tuer'?'<p class="small">Die konkrete Türbaureihe und der zugehörige Verwendbarkeitsnachweis haben Vorrang. Schließzeit 5 ± 2 s aus 90° und Selbstschließung ab mindestens 10° sind Angaben der Hörmann-Anleitung 5002575 (5434099), Stand 01/2025; nur anwenden, wenn diese Anleitung zur konkreten Ausführung passt. Keine eigenmächtigen Änderungen oder Reparaturen.</p>':''}
+   <div class="sigs avoid"><div>${esc(fmtD(x.datum))}, ${esc(x.durch)}<br>Datum, Unterschrift Prüfer</div><div><br>Datum, Kenntnisnahme Betreiber</div></div>
+   ${FUSS}</div>`;
+}
+let prDruck = null;
+function vPrDruck(){ return `<div class="bar noprint"><button data-a="oBack">← Zurück</button><h1>Prüfprotokoll</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>${prProtokoll(curObj, curObj.historie[prDruck])}`; }
+function vEtiketten(){
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
+  return `<div class="bar noprint"><button data-a="objekte">← Zurück</button><h1>QR-Etiketten</h1></div>
+  <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken</button></div><p class="muted">Auf Etikettenbogen oder normales Papier drucken (Skalierung 100 %), ausschneiden und mit Klarsichtfolie am Objekt anbringen.</p></div>
+  <div class="etik">${O.map(o=>`<div class="et">${QR.svg(appUrl()+'#o='+o.id,96)}<div><div style="color:#C1272D;font-weight:700;font-size:11px">WEINAND · Brandschutz</div><div style="font-size:20px;font-weight:700">${esc(o.nr)}</div><div style="font-size:10px">${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}</div><div style="font-size:10px">${esc(o.standort||'')}</div><div style="font-size:9px;color:#555">${esc(o.kunde)} · Prüfung: QR scannen</div></div></div>`).join('')}</div>`;
+}
+function vOListe(){
+  const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
+  const rows=O.map(o=>{ const x=(o.historie||[]).slice(-1)[0]; const st=oStatus(o); return `<tr><td><b>${esc(o.nr)}</b></td><td>${esc(ARTEN[o.art]?ARTEN[o.art].name:'')}</td><td>${esc(o.standort)}</td><td class="c">${o.letzte?esc(fmtD(o.letzte)):''}</td><td>${x?esc(x.urteil):''}${x&&x.maengel?'<br><span class="small">'+esc(x.maengel.slice(0,120))+'</span>':''}</td><td class="c" style="color:${ST_COL[st]};font-weight:700">${oNext(o)?esc(fmtD(oNext(o))):'–'}<br><span class="small">${ST_TXT[st]}</span></td></tr>`; }).join('');
+  return `<div class="bar noprint"><button data-a="objekte">← Zurück</button><h1>Prüfliste</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>
+  <div class="report">${kopf('Prüfliste – Prüffristen',esc(selKunde),esc(fmtD(today())))}
+   <table><thead><tr><th>Nr.</th><th>Art</th><th>Standort</th><th class="c">letzte Prüfung</th><th>Ergebnis</th><th class="c">nächste Prüfung</th></tr></thead>${rows}</table>
+   <p class="small">Prüfintervalle nach Herstellerangaben, Zulassungen und Gefährdungsbeurteilung; die in der App vorgeschlagenen Intervalle sind anpassbar.</p>${FUSS}</div>`;
+}
+/* QR-Scanner (Kamera, falls der Browser es kann) */
+let scanStream=null, scanTimer=null;
+async function startScan(){
+  if(!('BarcodeDetector' in window)){ alert('Dieser Browser kann QR-Codes nicht selbst lesen.\n\nEinfach die normale Kamera-App des Tablets auf den QR-Code richten und den Link antippen – das Prüfobjekt öffnet sich dann direkt.'); return; }
+  let det; try{ det=new BarcodeDetector({formats:['qr_code']}); }catch(e){ alert('QR-Erkennung nicht verfügbar. Bitte die Kamera-App benutzen.'); return; }
+  const d=document.createElement('div'); d.id='scanBox'; d.style.cssText='position:fixed;inset:0;background:#000;z-index:400;display:flex;flex-direction:column';
+  d.innerHTML='<video playsinline muted style="flex:1;object-fit:cover;width:100%"></video><button class="btn warn big" style="margin:10px;width:auto">Abbrechen</button>';
+  document.body.appendChild(d); const v=d.querySelector('video');
+  const stop=()=>{ clearInterval(scanTimer); if(scanStream) scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; d.remove(); };
+  d.querySelector('button').onclick=stop;
+  try{ scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); v.srcObject=scanStream; await v.play(); }catch(e){ stop(); alert('Kamera nicht verfügbar oder nicht erlaubt.'); return; }
+  scanTimer=setInterval(async()=>{ try{ const r=await det.detect(v); if(r.length){ const t=r[0].rawValue||''; const m=t.match(/#o=([\w-]+)/); stop(); if(m) openObj(m[1]); else alert('Kein Prüfobjekt-QR-Code:\n'+t); } }catch(e){} }, 350);
+}
+async function openObj(id){
+  if(!objekte.length){ try{ objekte=await dbAll('objekte'); }catch(e){} }
+  const o=objekte.find(x=>x.id===id);
+  if(!o){ alert('Dieses Prüfobjekt ist auf diesem Gerät nicht gespeichert.\n\nTipp: Am Laptop „Alle Begehungen sichern“ und hier „Sicherung laden“ – dann sind auch die Prüfobjekte da.'); return; }
+  await flushSave(); curObj=o; selKunde=o.kunde; view='objekt'; render(); window.scrollTo(0,0);
+}
+function hashOpen(){ const m=(location.hash||'').match(/^#o=([\w-]+)/); if(m){ history.replaceState(null,'',location.pathname+location.search); openObj(m[1]); } }
+let objSaveT=null;
+function objInput(t){
+  const o=curObj;
+  if(t.dataset.of){ o[t.dataset.of] = t.dataset.of==='iv' ? Math.max(1,parseInt(t.value)||1) : t.value; }
+  else if(t.dataset.od){ o.daten=o.daten||{}; o.daten[t.dataset.od]=t.value; }
+  else if(o.entwurf){ if(t.dataset.pr) o.entwurf[t.dataset.pr]=t.value; else if(t.dataset.pm) o.entwurf.mess[t.dataset.pm]=t.value; else if(t.dataset.pn) o.entwurf.notiz[t.dataset.pn]=t.value; }
+  clearTimeout(objSaveT); objSaveT=setTimeout(()=>saveObj(o),300);
+}
+/* Feuerlöscher aus der Begehung in die Prüffristen übernehmen */
+async function loescherNachFristen(){
+  const L=cur.loescher||[]; if(!L.length || !cur.kunde){ alert('Erst Kunde und Feuerlöscher eintragen.'); return; }
+  let neu=0, akt=0;
+  for(const l of L){
+    let o=objekte.find(x=>kKey(x.kunde)===kKey(cur.kunde) && x.art==='loescher' && x.nr===l.nr);
+    const letzte = /^\d{4}-\d{2}$/.test(l.letzte||'') ? l.letzte+'-01' : '';
+    if(!o){ o={id:uid(), kunde:cur.kunde, kdnr:cur.kdnr||'', art:'loescher', nr:l.nr, standort:[l.geschoss,l.standort].filter(Boolean).join(', '), iv:24, letzte, bem:l.bem||'', daten:{mittel:[l.mittel,l.inhalt].filter(Boolean).join(' '), le:l.rating||'', hersteller:l.hersteller||''}, historie:[], created:Date.now()}; neu++; }
+    else { o.standort=[l.geschoss,l.standort].filter(Boolean).join(', ')||o.standort; if(letzte && letzte>(o.letzte||'')) o.letzte=letzte; o.daten=Object.assign(o.daten||{}, {mittel:[l.mittel,l.inhalt].filter(Boolean).join(' '), le:l.rating||'', hersteller:l.hersteller||''}); akt++; }
+    await saveObj(o);
+  }
+  toast(neu+' neu, '+akt+' aktualisiert – siehe Prüffristen',4000);
+}
+
 /* ================= Aktionen ================= */
 async function openB(id){
   cur = migrate(await dbGet('begehungen', id)); fotoCache = {};
@@ -1305,7 +1678,16 @@ document.addEventListener('click', async e=>{
     case 'new': await flushSave(); cur=newBegehung(); fotoCache={}; await flushSave(); list=(await dbAll('begehungen')).map(migrate); view='edit'; tab='angaben'; render(); break;
     case 'import': $('#impIn').click(); break;
     case 'open': openB(b.dataset.id); break;
-    case 'home': await flushSave(); if((cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); cur=null; view='list'; render(); break;
+    case 'home': await flushSave(); if(cur && (cur.updated||0)>(cur.lastExport||0)) toast('Tipp: „Sicherung speichern“ nicht vergessen',3500); list=(await dbAll('begehungen')).map(migrate); cur=null; view='start'; render(); break;
+    case 'start': await flushSave(); list=(await dbAll('begehungen')).map(migrate); cur=null; view='start'; render(); break;
+    case 'liste': view='list'; render(); break;
+    case 'kunden': view='kunden'; render(); break;
+    case 'offen': view='offen'; render(); break;
+    case 'kNeu': await kundeNeueBegehung(b.dataset.n, b.dataset.k); break;
+    case 'kObj': selKunde=b.dataset.n; view='objekte'; render(); break;
+    case 'startKd': { const v=($('#startKd').value||'').trim(); if(!v){ alert('Bitte Kundennummer eingeben.'); break; }
+      if(!findKunde(v)){ alert('Kundennummer „'+v+'“ nicht in der Kundenliste.\n\nKundenliste am Laptop neu erstellen und hier laden – oder über „Neue Begehung“ von Hand eintragen.'); break; }
+      await kundeNeueBegehung('', v); break; }
     case 'tab': await flushSave(); tab=b.dataset.t; render(); break;
     case 'report': await flushSave(); view='report'; render(); break;
     case 'back': view='edit'; render(); break;
@@ -1315,6 +1697,38 @@ document.addEventListener('click', async e=>{
     case 'mail': mailMangel(); break;
     case 'mailK': mailKunde(); break;
     case 'tb': applyTB(i, b.dataset.v); break;
+    case 'objekte': await flushSave(); if(cur && cur.kunde && !selKunde) selKunde=cur.kunde; view='objekte'; render(); window.scrollTo(0,0); break;
+    case 'oOpen': openObj(b.dataset.id); break;
+    case 'oBack': view='objekt'; render(); break;
+    case 'scan': startScan(); break;
+    case 'etiketten': view='etiketten'; render(); break;
+    case 'oliste': view='oliste'; render(); break;
+    case 'lFristen': await loescherNachFristen(); break;
+    case 'prStart': curObj.entwurf=prNeu(curObj); await saveObj(curObj); render(true); break;
+    case 'prErg': { const p=curObj.entwurf, k=b.dataset.k; p.erg[k] = p.erg[k]===b.dataset.v ? '' : b.dataset.v; await saveObj(curObj); render(true); break; }
+    case 'prPlak': { const p=curObj.entwurf; p.plakette = p.plakette===b.dataset.v ? '' : b.dataset.v; await saveObj(curObj); render(true); break; }
+    case 'prRestIO': { const p=curObj.entwurf, off=[]; (ARTEN[curObj.art]||ARTEN.sonst).krit.forEach(g=>g[1].forEach(k=>{ if(!p.erg[k[0]]) off.push(k[0]); }));
+      if(!off.length || !confirm(off.length+' offene Kriterien auf „i.O.“ setzen?\n\nNur, wenn du sie wirklich geprüft hast.')) break;
+      off.forEach(k=>p.erg[k]='io'); await saveObj(curObj); render(true); break; }
+    case 'prCancel': if(confirm('Begonnene Prüfung verwerfen?')){ delete curObj.entwurf; await saveObj(curObj); render(true); } break;
+    case 'prSave': {
+      const o=curObj, p=o.entwurf, u=urteil(o,p); if(u.c.o) break;
+      const A=ARTEN[o.art]||ARTEN.sonst; const mtxt=[]; A.krit.forEach(g=>g[1].forEach(k=>{ const e=p.erg[k[0]]; if(e==='m'||e==='g') mtxt.push(k[0]+(e==='g'?' (GEFAHR)':'')+': '+(p.notiz[k[0]]||k[1].split(':')[0])); }));
+      o.historie=o.historie||[]; o.historie.push(Object.assign({}, p, {urteil:u.txt, col:u.col, maengel:mtxt.join('; '), ende:nowStamp()}));
+      o.letzte=p.datum; delete o.entwurf; await saveObj(o);
+      if(mtxt.length){
+        const bb=list.filter(x=>!x.locked && kKey(x.kunde)===kKey(o.kunde)).sort((a,c)=>(c.updated||0)-(a.updated||0))[0];
+        if(bb && confirm('Mängel auch in die offene Begehung „'+bb.kunde+'“ vom '+fmtD(bb.datum)+' übernehmen?')){
+          const g=mtxt.some(t=>t.includes('GEFAHR')); const B=migrate(await dbGet('begehungen',bb.id));
+          B.maengel.push({id:uid(), nr:B.nextNr++, check:o.art==='tuer'?'bt1':o.art==='loescher'?'lo1':'', ort:o.standort||'', text:(A.name+' '+o.nr+': ')+mtxt.join('; '), prio:g?'A':'B', massnahme:g?'Sofort sichern/sperren, Instandsetzung durch Fachbetrieb':'Instandsetzung durch Fachbetrieb veranlassen', verantw:'', frist:addDays(B.datum,g?0:PRIO.B.days), status:'offen', gemeldetAm:'', gemeldetDurch:'', geprueftAm:'', geprueftDurch:'', fotos:[], nachweisFotos:[], altFotos:[], herkunft:'aus Prüfung '+o.nr+' vom '+fmtD(p.datum), erfasst:nowStamp()});
+          if(B.checks && (o.art==='tuer'||o.art==='loescher')){ const ck=o.art==='tuer'?'bt1':'lo1'; B.checks[ck]=B.checks[ck]||{}; B.checks[ck].s='m'; }
+          B.log.push({t:nowStamp(), x:'Mangel aus Prüfung '+o.nr+' übernommen'}); B.updated=Date.now(); await dbPut('begehungen',B); list=(await dbAll('begehungen')).map(migrate);
+          toast('Mangel in die Begehung übernommen',3000);
+        }
+      }
+      toast('Prüfung gespeichert ✓'); render(); window.scrollTo(0,0); break; }
+    case 'prPrint': prDruck=i; view='prdruck'; render(); window.scrollTo(0,0); break;
+    case 'oDel': if(confirm('Prüfobjekt '+curObj.nr+' mit der ganzen Prüfhistorie endgültig löschen?')){ await dbDel('objekte',curObj.id); objekte=objekte.filter(x=>x.id!==curObj.id); curObj=null; view='objekte'; render(); } break;
     case 'lAdd': if(!locked()) neuerLoescher(); break;
     case 'lchip': { if(locked()) break; const l=cur.loescher[i]; l[b.dataset.f] = l[b.dataset.f]===b.dataset.v ? '' : b.dataset.v; scheduleSave(); render(true); break; }
     case 'lDel': { const l=cur.loescher[i]; if(!confirm('Feuerlöscher '+l.nr+' aus der Liste löschen?')) break; markChange(); cur.loescher.splice(i,1); (cur.plaene||[]).forEach(p=>p.marker=(p.marker||[]).filter(m=>m.ref!==l.id)); logIt('Feuerlöscher '+l.nr+' gelöscht'); await flushSave(); render(true); break; }
@@ -1397,6 +1811,9 @@ document.addEventListener('change', async e=>{
   if(t.dataset.a==='erg'){ markChange(); cur.ergebnis=t.value; logIt('Gesamtergebnis: '+t.value); await flushSave(); render(true); }
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
+  if(t.id==='okunde'){ if(t.value==='__neu'){ const n=prompt('Name des Kunden:',''); if(n&&n.trim()) selKunde=n.trim(); } else selKunde=t.value; render(); return; }
+  if(t.id==='oart'){ if(t.value) neuesObjekt(t.value); return; }
+  if(curObj && (view==='objekt') && (t.dataset.of||t.dataset.od||t.dataset.pr)){ objInput(t); render(true); return; }
   if(t.id==='planSel'){ planSel=t.value; if(planSel) toast('Jetzt auf die Stelle im Plan tippen'); return; }
   if(t.dataset.l!=null && t.dataset.lf){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; await flushSave(); markChange(); if(t.tagName==='SELECT'||t.type==='month') render(true); return; }
   if(t.tagName==='SELECT' && t.dataset.f){ cur[t.dataset.f]=t.value; scheduleSave(); }
@@ -1405,6 +1822,7 @@ document.addEventListener('change', async e=>{
 });
 document.addEventListener('input', e=>{
   const t = e.target;
+  if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lstItem').forEach(el=>{ el.style.display = !q || el.dataset.such.includes(q) ? '' : 'none'; }); return; }
   if(!cur || locked()) return;
   if(t.dataset.l!=null && t.dataset.lf){ if(t.tagName!=='SELECT'){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; scheduleSave(); } return; }
@@ -1450,8 +1868,11 @@ document.addEventListener('input', e=>{
   try{ db = await openDB(); }catch(e){ memMode = true; }
   try{ if(navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
   list = (await dbAll('begehungen')).map(migrate);
+  try{ objekte = await dbAll('objekte'); }catch(e){ objekte = []; }
   render();
+  hashOpen();
 })();
+window.addEventListener('hashchange', hashOpen);
 </script>
 </body>
 </html>
