@@ -188,7 +188,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.3';
+const APPVER = '3.4';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -1849,8 +1849,9 @@ async function importKundendaten(o, leise){
     }
     if(o.buha) buhaUebernehmen(o.buha);
     const tdN = aufgabenAusListen(o.aufgaben);
+    let tmN=0; if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(x=>{ if(!x||!x.id) return; const i=a.findIndex(z=>z.id===x.id); if(i<0){ a.push(Object.assign({}, x, {geaendert:nowIso()})); tmN++; } else if(!a[i].geloescht){ const v=JSON.stringify([a[i].zeit,a[i].kunde,a[i].ort,a[i].notiz]); Object.assign(a[i], x); if(v!==JSON.stringify([x.zeit,x.kunde,x.ort,x.notiz])){ a[i].geaendert=nowIso(); tmN++; } } }); setTermine(a); }
     render(true);
-    const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(o.buha?'\n• Buchhaltung: '+(o.buha.rechnungen||[]).length+' Rechnungen, '+(o.buha.angebote||[]).length+' Angebote, '+(o.buha.lv||[]).length+' Leistungen (Stand '+o.buha.stand+')':'')+(Array.isArray(o.aufgaben)?'\n• To-do-Listen: '+o.aufgaben.filter(x=>!/erledigt|entf(a|ä)llt/i.test(x.status||'')).length+' offene Punkte ('+tdN+' neu/geändert) → WBS-Aufgaben':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
+    const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(o.buha?'\n• Buchhaltung: '+(o.buha.rechnungen||[]).length+' Rechnungen, '+(o.buha.angebote||[]).length+' Angebote, '+(o.buha.lv||[]).length+' Leistungen (Stand '+o.buha.stand+')':'')+(Array.isArray(o.termine)&&o.termine.length?'\n• Termine: '+o.termine.length+' aus Termine_WBS.xlsx ('+tmN+' neu/geändert) → Kalender':'')+(Array.isArray(o.aufgaben)?'\n• To-do-Listen: '+o.aufgaben.filter(x=>!/erledigt|entf(a|ä)llt/i.test(x.status||'')).length+' offene Punkte ('+tdN+' neu/geändert) → WBS-Aufgaben':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
     if(leise){ if(pN||pU||lN||lU) toast('Kundenakten übernommen: '+pN+' Pläne, '+lN+' Löscher neu',4000); } else alert(txt);
     if(o.erstellt) localStorage.setItem('wb_daten_stand', o.erstellt);
   } finally { kdBusy=false; }
