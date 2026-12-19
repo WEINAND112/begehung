@@ -180,7 +180,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden>
 <script>
 "use strict";
-const APPVER = '2.8';
+const APPVER = '2.9';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -439,6 +439,7 @@ function render(keepScroll){
   else if(view==='kundeEdit') app.innerHTML = vKundeEdit();
   else if(view==='kundeSchnell') app.innerHTML = vKundeSchnell();
   else if(view==='aufgaben') app.innerHTML = vAufgaben();
+  else if(view==='abr' && abrEdit) app.innerHTML = vAbr();
   else if(view==='objAlle') app.innerHTML = vObjAlle();
   else if(view==='kplan') app.innerHTML = vKPlan();
   else if(view==='kunden') app.innerHTML = vKunden();
@@ -497,6 +498,7 @@ function vStart(){
    </div>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button></div>
    ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
+   ${abrUngesendet().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 ${abrUngesendet().length} Leistungen/Fahrten an Buchhaltung senden</button>`:''}
    <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
    <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
   </main>`;
@@ -519,6 +521,10 @@ function autoAufgaben(){
   list.filter(b=>!b.locked).forEach(b=>r.push({rot:false, a:'open', id:b.id, txt:`Begehung ${b.kunde||'ohne Kunde'} vom ${fmtD(b.datum)} noch nicht abgeschlossen`}));
   const ung=list.filter(b=>(b.updated||0)>(b.lastExport||0)).length; if(ung) r.push({rot:true, a:'exportAll', txt:`${ung} Begehung${ung>1?'en':''} nicht gesichert`});
   if(kundenOffen().length) r.push({rot:false, a:'kSenden', txt:`${kundenOffen().length} geänderte Kunden an den Laptop senden (Excel-Kundenakte)`});
+  const b=buha();
+  if(b){ (b.rechnungen||[]).filter(reUeber).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:true, a:'kunde', n:k?k.name:x.kunde, txt:`Rechnung ${x.nr} (${x.kunde}, ${eur(x.betrag)}) seit ${fmtD(x.faellig)} fällig – Zahlung prüfen / mahnen`}); });
+    (b.angebote||[]).filter(agNachfassen).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:false, a:'kunde', n:k?k.name:x.kunde, txt:`Angebot ${x.nr} (${x.kunde}, ${eur(x.betrag)}) – Gültigkeit abgelaufen ${fmtD(x.gueltig)}, nachfassen`}); }); }
+  if(abrUngesendet().length) r.push({rot:false, a:'buhaSenden', txt:`${abrUngesendet().length} Leistungen/Fahrten an die Buchhaltung senden`});
   return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
 }
 let aufKunde='';
@@ -609,6 +615,7 @@ function vKunde(){
     <button class="btn" data-a="kPlanSprung">🗺 Pläne (${kplaene(name).length})</button>
     <button class="btn" data-a="kArt" data-art="loescher">🧯 Feuerlöscher (${objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').length})</button>
     <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
+    <button class="btn" data-a="kAbrSprung">💶 Abrechnung${(()=>{ const R=rechnungenVon(k.kdnr).filter(reOffen).length, E=abrOffen().filter(a=>kKey(a.kunde)===kKey(name)).length; return (R||E)?' ('+[R?R+' Rg. offen':'',E?E+' erfasst':''].filter(Boolean).join(', ')+')':''; })()}</button>
     <button class="btn" data-a="scan">📷 QR scannen</button>
    </div>
    <div class="card"><h2 style="margin-top:0">✅ Aufgaben (${KA.length})</h2>
@@ -622,6 +629,7 @@ function vKunde(){
     <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
     ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
    ${vKPlaeneListe()}
+   ${vKundeAbrechnung(name)}
   </main>`;
 }
 function vOffenSeite(){
@@ -867,6 +875,11 @@ function vAbschluss(){
    <button class="btn main big" data-a="report">📄 Bericht ansehen / als PDF speichern</button>
    <button class="btn big" data-a="export">💾 Sicherung speichern (.json, mit Fotos)</button>
    <button class="btn big" data-a="origs">📷 Originalfotos herunterladen</button>
+  </div>
+  <div class="card"><h2>💶 Abrechnung</h2>
+   ${(()=>{ const E=abrechnung().filter(a=>a.bezug===cur.id); return E.length?E.map(a=>abrZeile(a)).join(''):'<p class="muted">Für diese Begehung ist noch nichts erfasst.</p>'; })()}
+   <div class="btns" style="margin-top:8px"><button class="btn main" style="flex:1" data-a="abrBeg" data-t="leistung">＋ Leistung erfassen</button><button class="btn main" style="flex:1" data-a="abrBeg" data-t="fahrt">🚗 Fahrt erfassen</button></div>
+   <p class="small muted" style="margin:6px 2px 0">Geht auch nach dem Abschließen. Übertragung in die Buchhaltung über „📤 an Buchhaltung senden“ (Startseite oder Kundenseite).</p>
    <button class="btn big" data-a="copyNB">↻ Nachbegehung anlegen (offene Mängel übernehmen)</button>
    <button class="btn big warn" data-a="delB">🗑 Begehung löschen</button>
    <p class="muted">Letzte Sicherung: ${cur.lastExport?stampOf(cur.lastExport):'noch keine'}</p>
@@ -1235,7 +1248,7 @@ async function exportAll(){
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh()});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh()});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1249,6 +1262,7 @@ async function importMulti(o){
     for(const k of Object.keys(o.kplaene)){ if(k==='_geaendert') continue; if(!a[k] || (g[k]||0)>(a._geaendert[k]||0)){ a[k]=o.kplaene[k]; a._geaendert[k]=g[k]||Date.now(); kpN++; for(const p of a[k]) if(fotos[p.id]) await dbPut('fotos',{id:p.id,data:fotos[p.id]}); } }
     localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
   let aufN=0; if(Array.isArray(o.aufgaben)){ const a=aufRoh(); o.aufgaben.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAufgaben(a); }
+  if(Array.isArray(o.abrechnung)){ const a=abrRoh(); o.abrechnung.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAbr(a); }
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
   if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; const t=[objN?objN+' Prüfobjekte':'', kN?kN+' geänderte Kunden':'', kpN?'Pläne von '+kpN+' Kunden':'', aufN?aufN+' Aufgaben':''].filter(Boolean); if(t.length){ render(); alert(t.join(', ')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
@@ -1796,8 +1810,9 @@ async function importKundendaten(o, leise){
         objekte.filter(x=>kKey(x.kunde)===kKey(name)&&x.art==='loescher'&&!nrs.includes(x.nr)).forEach(x=>weg.push(name+': '+x.nr));
       }
     }
+    if(o.buha) buhaUebernehmen(o.buha);
     render(true);
-    const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
+    const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(o.buha?'\n• Buchhaltung: '+(o.buha.rechnungen||[]).length+' Rechnungen, '+(o.buha.angebote||[]).length+' Angebote, '+(o.buha.lv||[]).length+' Leistungen (Stand '+o.buha.stand+')':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
     if(leise){ if(pN||pU||lN||lU) toast('Kundenakten übernommen: '+pN+' Pläne, '+lN+' Löscher neu',4000); } else alert(txt);
     if(o.erstellt) localStorage.setItem('wb_daten_stand', o.erstellt);
   } finally { kdBusy=false; }
@@ -1810,6 +1825,117 @@ function loescherAusObjekten(name, B){
   if(!O.length) return;
   B.loescher=O.map(o=>{ const k=o.akte||{}; return {id:uid(), objId:o.id, nr:o.nr, geschoss:k.geschoss||'', standort:o.akte?k.standort:o.standort, mittel:mittelApp(k.mittel||(o.daten&&o.daten.mittel))||'Pulver ABC', inhalt:k.inhalt||'', rating:ratingApp(k), hersteller:k.hersteller||(o.daten&&o.daten.hersteller)||'', letzte:o.letzte?o.letzte.slice(0,7):'', schild:'', zustand:'', bem:k.bem||o.bem||''}; });
   B.log.push({t:nowStamp(), x:'Feuerlöscherliste vom Kunden übernommen ('+B.loescher.length+') – Zustand vor Ort prüfen'});
+}
+
+/* ================= Buchhaltung: Leistungen & Fahrten erfassen, Rechnungen/Angebote ansehen =================
+   Laptop → App: „Kundendaten fürs Tablet“ liest die Buchhaltung (nur lesen) → wb_buha
+   App → Laptop: „an Buchhaltung senden“ → Buchhaltung_WEINAND_*.json → Laptop „Buchhaltung aus App übernehmen“ */
+function buha(){ try{ return JSON.parse(localStorage.getItem('wb_buha')||'null'); }catch(e){ return null; } }
+function abrRoh(){ try{ return JSON.parse(localStorage.getItem('wb_abrechnung')||'[]'); }catch(e){ return []; } }
+const abrechnung = ()=>abrRoh().filter(a=>!a.geloescht);
+function setAbr(a){ localStorage.setItem('wb_abrechnung', JSON.stringify(a)); }
+function buhaUebernehmen(b){
+  const c=Object.assign({}, b); delete c.appStatus; localStorage.setItem('wb_buha', JSON.stringify(c));
+  const a=abrRoh(); let ch=false;
+  (b.appStatus||[]).forEach(s=>{ const x=a.find(z=>z.id===s.id); if(x && (x.buhaStatus!==s.status || !x.uebernommen)){ x.buhaStatus=s.status; x.uebernommen=true; ch=true; } });
+  if(ch) setAbr(a);
+}
+const eur = n=>zahl(n).toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+const zahl = v=>{ if(typeof v==='number') return v; let s=String(v==null?'':v).trim().replace(/\s|€/g,''); if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isNaN(n)?0:n; };
+const zahlTxt = v=>String(Math.round(zahl(v)*100)/100).replace('.',',');
+/* Anschrift → {strasse, plz, ort} (Zeilen oder Komma getrennt) */
+function adrTeile(s){ const z=String(s||'').split(/\n|,\s*(?=\d{5}\s)/).map(x=>x.trim()).filter(Boolean); const last=z.length?z[z.length-1]:''; const m=last.match(/^(\d{5})\s+(.+)$/); return m?{strasse:z.slice(0,-1).join(', '), plz:m[1], ort:m[2]}:{strasse:z.join(', '), plz:'', ort:''}; }
+function kdnrVon(name){ const k=alleKunden().find(x=>kKey(x.name)===kKey(name)); return k&&k.kdnr?String(k.kdnr):''; }
+const reOffen = r=>!/bezahlt|storniert|erledigt/i.test(r.status||'') && !/^ja/i.test(r.storniert||'');
+const reUeber = r=>reOffen(r) && r.faellig && r.faellig<today();
+const agNachfassen = a=>/versendet|offen/i.test(a.status||'') && a.gueltig && a.gueltig<today();
+function rechnungenVon(kdnr){ const b=buha(); return b&&kdnr?(b.rechnungen||[]).filter(r=>String(r.kdnr)===String(kdnr)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||'')):[]; }
+function angeboteVon(kdnr){ const b=buha(); return b&&kdnr?(b.angebote||[]).filter(r=>String(r.kdnr)===String(kdnr)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||'')):[]; }
+const abrOffen = ()=>abrechnung().filter(a=>!a.uebernommen);
+const abrUngesendet = ()=>abrechnung().filter(a=>!a.uebernommen && !a.gesendet);
+const abrSumme = a=>a.typ==='fahrt' ? 0 : zahl(a.menge)*zahl(a.preis);
+function abrStatus(a){ return a.uebernommen ? (a.buhaStatus||'in Buchhaltung') : a.gesendet ? 'gesendet '+fmtD(a.gesendet.slice(0,10))+' – am Laptop übernehmen' : 'noch nicht gesendet'; }
+function abrZeile(a, mitKunde){
+  const t = a.typ==='fahrt' ? `🚗 <b>${esc(a.startort||'')} → ${esc(a.zielort||'')}</b> · ${esc(zahlTxt(a.km))} km<br><span class="small muted">${esc(fmtD(a.datum))}${a.zweck?' · '+esc(a.zweck):''}`
+    : `🧾 <b>${esc(a.name||a.text||'Leistung')}</b> · ${esc(zahlTxt(a.menge))} ${esc(a.einheit||'')} × ${eur(a.preis)} = <b>${eur(abrSumme(a))}</b><br><span class="small muted">${esc(fmtD(a.datum))}${a.artnr&&a.artnr!=='_frei'?' · '+esc(a.artnr):''}`;
+  return `<div class="item"${a.uebernommen?'':' style="cursor:pointer"'} ${a.uebernommen?'':`data-a="abrOpen" data-id="${a.id}"`}><div class="grow">${t}${mitKunde?' · '+esc(a.kunde):''} · <span style="color:${a.uebernommen?'#1d7a34':a.gesendet?'#e07000':'#C1272D'}">${esc(abrStatus(a))}</span></span></div>${a.uebernommen?'✓':'<span class="pfeil">›</span>'}</div>`;
+}
+function vKundeAbrechnung(name){
+  const kdnr=kdnrVon(name), b=buha(), A=abrechnung().filter(a=>kKey(a.kunde)===kKey(name)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||''));
+  const R=rechnungenVon(kdnr), G=angeboteVon(kdnr);
+  const offen=A.filter(a=>!a.uebernommen), fertig=A.filter(a=>a.uebernommen);
+  return `<div class="card" id="kAbr"><h2 style="margin-top:0">💶 Abrechnung & Buchhaltung</h2>
+   <div class="btns"><button class="btn main" style="flex:1" data-a="abrNeu" data-t="leistung" data-n="${esc(name)}">＋ Leistung</button><button class="btn main" style="flex:1" data-a="abrNeu" data-t="fahrt" data-n="${esc(name)}">🚗 Fahrt</button></div>
+   ${offen.length?`<h3 style="margin:12px 0 4px">Erfasst, noch nicht in der Buchhaltung (${offen.length})</h3>${offen.map(a=>abrZeile(a)).join('')}${abrUngesendet().length?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden (${abrUngesendet().length})</button>`:''}`:''}
+   <h3 style="margin:14px 0 4px">Rechnungen</h3>
+   ${R.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(fmtD(r.datum))} · <b>${eur(r.betrag)}</b><br><span class="small" style="color:${reUeber(r)?'#C1272D;font-weight:700':reOffen(r)?'#e07000':'#1d7a34'}">${esc(r.status||'')}${reOffen(r)&&r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}${reUeber(r)?' – überfällig':''}${r.bezahlt?' · bezahlt '+esc(fmtD(r.bezahlt)):''}</span></div></div>`).join('')||`<p class="muted">${b?'Keine Rechnungen.':'Noch keine Daten aus der Buchhaltung.'}</p>`}
+   <h3 style="margin:14px 0 4px">Angebote</h3>
+   ${G.map(g=>`<div class="item"><div class="grow"><b>${esc(g.nr)}</b> · ${esc(fmtD(g.datum))} · <b>${eur(g.betrag)}</b><br><span class="small" style="color:${agNachfassen(g)?'#C1272D;font-weight:700':'#666'}">${esc(g.status||'')}${g.gueltig?' · gültig bis '+esc(fmtD(g.gueltig)):''}${agNachfassen(g)?' – nachfassen':''}</span>${g.notiz?`<br><span class="small muted">${esc(g.notiz)}</span>`:''}</div></div>`).join('')||`<p class="muted">${b?'Keine Angebote.':''}</p>`}
+   ${fertig.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Schon in der Buchhaltung (${fertig.length})</summary>${fertig.map(a=>abrZeile(a)).join('')}</details>`:''}
+   <p class="small muted" style="margin:10px 2px 0">${b?'Buchhaltung Stand '+esc(b.stand)+' ('+esc(b.datei)+'). ':''}Rechnungen und Angebote kommen vom Laptop über „Kundendaten fürs Tablet“. Erfasste Leistungen und Fahrten gehen mit „📤 an Buchhaltung senden“ und am Laptop „Buchhaltung aus App übernehmen“ in die Buchhaltung.</p>
+  </div>`;
+}
+/* Erfassen / Bearbeiten */
+let abrEdit=null, abrZurueck=null;
+function abrNeu(typ, kunde, vorgabe){
+  const b=buha()||{}, letzteF=abrechnung().filter(a=>a.typ==='fahrt').sort((x,y)=>(y.erstellt||'').localeCompare(x.erstellt||''))[0];
+  const kd=kundenListe().find(x=>kKey(x.firma)===kKey(kunde)); const ortZ=kd&&kd.anschrift?(adrTeile(kd.anschrift).ort||adrTeile(kd.anschrift).strasse):'';
+  abrEdit=Object.assign({id:uid(), typ, kunde, kdnr:kdnrVon(kunde), datum:today(), neu:true},
+    typ==='fahrt' ? {abfahrt:'', ankunft:'', kennzeichen:(letzteF&&letzteF.kennzeichen)||b.kennzeichen||'', startort:(letzteF&&letzteF.startort)||b.startort||'', zielort:ortZ, zweck:'', km:'', kmStart:'', kmEnde:''}
+                  : {artnr:'', name:'', text:'', einheit:'', menge:'1', preis:'', notiz:''}, vorgabe||{});
+  abrZurueck={view, tab, curId:cur&&cur.id}; view='abr'; render(); window.scrollTo(0,0);
+}
+function abrOeffnen(id){ const a=abrechnung().find(x=>x.id===id); if(!a) return; abrEdit=JSON.parse(JSON.stringify(a)); abrZurueck={view, tab, curId:cur&&cur.id}; view='abr'; render(); window.scrollTo(0,0); }
+async function abrZurueckGehen(){ const z=abrZurueck||{view:'kunde'}; abrEdit=null; if(z.view==='edit' && z.curId){ await openB(z.curId); tab=z.tab||'abschluss'; } else view=z.view; render(); }
+function vAbr(){
+  const a=abrEdit, b=buha()||{}, lv=b.lv||[];
+  const inp=(f,ph,type,extra)=>`<input type="${type||'text'}" data-ab="${f}" value="${esc(a[f]||'')}" placeholder="${esc(ph||'')}" ${extra||''}>`;
+  const kopf=`<div class="bar"><button data-a="abrAbbr">← Zurück</button><h1>${a.typ==='fahrt'?'🚗 Fahrt':'🧾 Leistung'} · ${esc(a.kunde)}</h1></div><main>`;
+  const fuss=`<button class="btn main big" data-a="abrSave">💾 Speichern</button>
+   ${!a.neu?`<button class="btn" style="width:100%;margin-top:8px" data-a="abrDel">🗑 Eintrag löschen</button>`:''}
+   ${a.gesendet?'<p class="small muted" style="margin:8px 4px">Schon gesendet. Änderungen gehen beim nächsten Senden mit – am Laptop wird ein Eintrag nie doppelt übernommen.</p>':''}</main>`;
+  if(a.typ==='fahrt') return kopf+`<div class="card">
+    <div class="row2"><label class="f"><span>Datum *</span>${inp('datum','','date')}</label><label class="f"><span>Kennzeichen</span>${inp('kennzeichen','z. B. PRÜ-AB 123')}</label></div>
+    <div class="row2"><label class="f"><span>Abfahrt</span>${inp('abfahrt','','time')}</label><label class="f"><span>Ankunft</span>${inp('ankunft','','time')}</label></div>
+    <div class="row2"><label class="f"><span>Startort *</span>${inp('startort')}</label><label class="f"><span>Zielort *</span>${inp('zielort')}</label></div>
+    <label class="f"><span>Reisezweck / Geschäftspartner *</span>${inp('zweck','z. B. Brandschutzbegehung')}</label>
+    <label class="f"><span>Gefahrene km * (hin und zurück)</span>${inp('km','z. B. 24','text','inputmode="decimal" style="font-size:19px"')}</label>
+    <div class="row2"><label class="f"><span>km-Stand Start (optional)</span>${inp('kmStart','','text','inputmode="numeric"')}</label><label class="f"><span>km-Stand Ende (optional)</span>${inp('kmEnde','','text','inputmode="numeric"')}</label></div>
+    <p class="small muted" style="margin:4px 0 0">Fahrtart: betrieblich. km-Satz laut Buchhaltung: ${eur(b.kmSatz||0.3)} → ${eur(zahl(a.km)*(b.kmSatz||0.3))}</p></div>`+fuss;
+  return kopf+`<div class="card">
+    <label class="f"><span>Leistung aus deinem Leistungsverzeichnis</span><select data-ab="artnr"><option value="">${lv.length?'– wählen –':'– Leistungsverzeichnis noch nicht geladen –'}</option>${lv.map(l=>`<option value="${esc(l.nr)}" ${a.artnr===l.nr?'selected':''}>${esc(l.nr)} – ${esc(l.name)} (${eur(l.preis)} / ${esc(l.einheit)})</option>`).join('')}<option value="_frei" ${a.artnr==='_frei'?'selected':''}>Freie Leistung (eigener Text)</option></select></label>
+    <label class="f"><span>Bezeichnung</span>${inp('name','z. B. Brandschutzbegehung')}</label>
+    <label class="f"><span>Rechnungstext</span><textarea data-ab="text" rows="3">${esc(a.text||'')}</textarea></label>
+    <div class="row2"><label class="f"><span>Menge *</span>${inp('menge','1','text','inputmode="decimal"')}</label><label class="f"><span>Einheit</span>${inp('einheit','z. B. Stunde')}</label></div>
+    <div class="row2"><label class="f"><span>Preis je Einheit € *</span>${inp('preis','','text','inputmode="decimal"')}</label><label class="f"><span>Datum der Leistung *</span>${inp('datum','','date')}</label></div>
+    <p style="margin:6px 0 0;font-size:18px">Summe: <b id="abrSumme">${eur(abrSumme(a))}</b></p>
+    <label class="f"><span>Notiz (nur intern)</span>${inp('notiz')}</label></div>`+fuss;
+}
+function abrInput(t){
+  const f=t.dataset.ab; if(!f) return; abrEdit[f]=t.value;
+  if(f==='artnr'){ const l=((buha()||{}).lv||[]).find(x=>x.nr===t.value); if(l){ abrEdit.name=l.name; abrEdit.text=l.text||l.name; abrEdit.einheit=l.einheit; abrEdit.preis=zahlTxt(l.preis); } render(true); return; }
+  if(f==='kmStart'||f==='kmEnde'){ const s=zahl(abrEdit.kmStart), e=zahl(abrEdit.kmEnde); if(s&&e&&e>s){ abrEdit.km=String(e-s); const k=document.querySelector('[data-ab="km"]'); if(k) k.value=abrEdit.km; } }
+  const s=$('#abrSumme'); if(s) s.textContent=eur(abrSumme(abrEdit));
+}
+async function abrSpeichern(){
+  const a=abrEdit;
+  if(!a.datum){ alert('Bitte das Datum eintragen.'); return; }
+  if(a.typ==='fahrt'){ if(!String(a.startort).trim()||!String(a.zielort).trim()||!String(a.zweck).trim()){ alert('Bitte Startort, Zielort und Reisezweck eintragen.'); return; } if(!(zahl(a.km)>0)){ alert('Bitte die gefahrenen km eintragen.'); return; } }
+  else { if(!String(a.name||a.text).trim()){ alert('Bitte eine Leistung wählen oder eine Bezeichnung eintragen.'); return; } if(!(zahl(a.menge)>0)){ alert('Bitte die Menge eintragen.'); return; } if(!(zahl(a.preis)>=0) || String(a.preis).trim()===''){ alert('Bitte den Preis eintragen.'); return; } }
+  const neu=a.neu; delete a.neu; a.geaendert=nowIso(); if(!a.erstellt) a.erstellt=nowIso(); if(!a.kdnr) a.kdnr=kdnrVon(a.kunde);
+  const arr=abrRoh().filter(x=>x.id!==a.id); arr.push(a); setAbr(arr);
+  toast((a.typ==='fahrt'?'Fahrt':'Leistung')+' gespeichert ✓ – zum Übertragen „📤 an Buchhaltung senden“',4000);
+  await abrZurueckGehen();
+}
+function buhaSenden(){
+  const E=abrOffen(); if(!E.length){ alert('Keine offenen Leistungen oder Fahrten.'); return; }
+  const kd=[...new Set(E.map(e=>e.kdnr).filter(Boolean))].map(n=>{ const k=kundenListe().find(x=>String(x.kdnr)===String(n)); if(!k) return null;
+    const t=adrTeile(k.anschrift), ap=(k.ansprechpartner||[])[0]||{};
+    return {kdnr:String(k.kdnr), firma:k.firma, ansprechpartner:ap.name||'', strasse:t.strasse, plz:t.plz, ort:t.ort, mail:ap.mail||k.mail||'', tel:ap.tel||''}; }).filter(Boolean);
+  const name='Buchhaltung_WEINAND_'+nowIso().replace(/[ :]/g,'-')+'.json';
+  download(name, JSON.stringify({app:'weinand-buchhaltung', appver:APPVER, erstellt:nowIso(), eintraege:E, kunden:kd}, null, 1));
+  const jetzt=nowIso(), arr=abrRoh(); arr.forEach(a=>{ if(E.some(e=>e.id===a.id) && !a.gesendet) a.gesendet=jetzt; }); setAbr(arr); render(true);
+  alert(E.length+' Einträge in „'+name+'“ gespeichert.\n\nDatei nach OneDrive → Begehung_Tablet legen (am Laptop landet sie automatisch in „Downloads“).\nDann am Laptop auf dem Desktop „Buchhaltung aus App übernehmen“ starten.');
 }
 
 /* ================= QR-Code (eigener Encoder, Byte-Modus, Fehlerkorrektur M) ================= */
@@ -2156,6 +2282,14 @@ document.addEventListener('click', async e=>{
     case 'aufAdd': { const t=$('#aufText'); aufKunde=$('#aufKd').value; if(aufgabeNeu(t.value, $('#aufDat').value, aufKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else { alert('Bitte die Aufgabe eintragen.'); t.focus(); } break; }
     case 'kAufAdd': { const t=$('#kAufText'); if(aufgabeNeu(t.value, $('#kAufDat').value, selKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else t.focus(); break; }
     case 'aufDel': { if(!confirm('Aufgabe löschen?')) break; setAufgaben(aufRoh().filter(a=>a.id!==b.dataset.id).concat([{id:b.dataset.id, geloescht:true, geaendert:nowIso()}])); render(true); break; }
+    case 'abrNeu': abrNeu(b.dataset.t, b.dataset.n||selKunde); break;
+    case 'abrBeg': { const B=cur; abrNeu(b.dataset.t, B.kunde, b.dataset.t==='fahrt'?{datum:B.datum||today(), zweck:'Brandschutzbegehung'+(B.anlass?' – '+B.anlass:''), bezug:B.id}:{datum:B.datum||today(), bezug:B.id}); break; }
+    case 'abrOpen': abrOeffnen(b.dataset.id); break;
+    case 'abrAbbr': await abrZurueckGehen(); break;
+    case 'abrSave': await abrSpeichern(); break;
+    case 'abrDel': { if(!confirm('Diesen Eintrag löschen?')) break; const id=abrEdit.id; setAbr(abrRoh().filter(x=>x.id!==id).concat([{id, geloescht:true, geaendert:nowIso()}])); toast('Gelöscht'); await abrZurueckGehen(); break; }
+    case 'buhaSenden': buhaSenden(); break;
+    case 'kAbrSprung': { const el=document.getElementById('kAbr'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); break; }
     case 'kSchnellMehr': schnellZuNormal(); view='kundeEdit'; render(); window.scrollTo(0,0); break;
     case 'kpOpen': kpIdx=+b.dataset.i; kpSel=''; view='kplan'; render(); window.scrollTo(0,0); break;
     case 'kpPick': kpSel = kpSel===b.dataset.v ? '' : b.dataset.v; render(true); break;
@@ -2331,6 +2465,7 @@ document.addEventListener('input', e=>{
   if(view==='kplan' && t.dataset.kpt){ const arr=kplaene(selKunde); if(arr[kpIdx]){ arr[kpIdx].titel=t.value; setKplaene(selKunde, arr); } return; }
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(view==='kundeSchnell' && kEdit){ kEditInput(t); return; }
+  if(view==='abr' && abrEdit){ abrInput(t); return; }
   if(t.id==='gsuch'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.gs').forEach(el=>{ const ok=!!q && el.dataset.such.includes(q); el.style.display=ok?'':'none'; if(ok) n++; });
     $('#gsErg').style.display=q?'':'none'; $('#kacheln').style.display=q?'none':''; $('#gsLeer').style.display=q&&!n?'':'none'; return; }
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.lstItem').forEach(el=>{ const ok=!q || el.dataset.such.includes(q); el.style.display = ok ? '' : 'none'; if(ok) n++; });
