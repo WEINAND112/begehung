@@ -75,12 +75,31 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .brandbox.bbKlein{height:58px;padding:5px 12px}
 .seitenTitel{font-size:24px;margin:14px 16px 2px;color:#222}
 .kacheln{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.kachel{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;border:1px solid #ddd;border-left:6px solid #C1272D;border-radius:14px;padding:16px;min-height:130px;cursor:pointer;font:inherit;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kachel{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;border:1px solid #e6e1dc;border-radius:16px;padding:16px;min-height:132px;cursor:pointer;font:inherit;color:#222;box-shadow:0 2px 6px rgba(60,40,30,.07);transition:box-shadow .15s,transform .1s}
+.kachel:hover{box-shadow:0 4px 14px rgba(60,40,30,.13)}
 .kachel:active{transform:scale(.98)}
-.kachel .kico{font-size:34px;line-height:1}
-.kachel > b{font-size:20px;margin-top:4px}
-.kachel .ksub{font-size:14px;color:#666}
+.kachel .kico{font-size:28px;line-height:1;width:54px;height:54px;border-radius:15px;background:#FBEDEC;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
+.kachel > b{font-size:19px}
+.kachel .ksub{font-size:14px;color:#70665C}
 .kachel .ksub.kwarn b{color:#C1272D}
+.kachel.kWarn{border-color:#E8B4B2}
+.kachel.kWarn::after{content:"";position:absolute;top:14px;right:14px;width:12px;height:12px;border-radius:50%;background:#C1272D;box-shadow:0 0 0 4px #FBEDEC}
+.heuteBox{background:linear-gradient(135deg,#C1272D,#9E1F24);color:#fff;border-radius:16px;padding:16px 18px;margin:2px 0 12px;box-shadow:0 3px 10px rgba(193,39,45,.25)}
+.heuteBox .hbGruss{font-size:20px;font-weight:700}
+.heuteBox .hbDatum{font-size:14px;opacity:.9;margin-bottom:8px}
+.heuteBox .hbZ{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;margin-top:6px;cursor:pointer;font-size:15px}
+.heuteBox .hbZ small{opacity:.85;margin-left:auto;white-space:nowrap;font-size:13px}
+.heuteBox .hbLeer{font-size:15px;opacity:.9}
+.kIcons{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:0 0 12px}
+.kIcon{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #e6e1dc;border-radius:14px;padding:12px 4px 10px;min-height:88px;font:inherit;font-size:13.5px;font-weight:600;color:#333;cursor:pointer;text-align:center;line-height:1.2;box-shadow:0 1px 3px rgba(60,40,30,.06)}
+.kIcon:hover{box-shadow:0 3px 10px rgba(60,40,30,.12)}
+.kIcon:active{transform:scale(.97)}
+.kIcon .ki{font-size:24px;width:42px;height:42px;border-radius:12px;background:#FBEDEC;display:flex;align-items:center;justify-content:center}
+.kIcon .kz{position:absolute;top:6px;right:6px;min-width:20px;height:20px;border-radius:10px;background:#70665C;color:#fff;font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.kIcon .kz.rot{background:#C1272D}
+.kIcon.lauft{border-color:#1d7a34;color:#1d7a34}.kIcon.lauft .ki{background:#E6F3E9}
+@media (min-width:600px){ .kIcons{grid-template-columns:repeat(5,1fr)} }
+.kHaupt{display:flex;gap:8px;margin:0 0 8px}.kHaupt .btn{flex:1;margin:0}
 .kalGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .kalWt{text-align:center;font-size:13px;color:#777;font-weight:700}
 .kalTag{position:relative;min-height:56px;border:1px solid #ddd;border-radius:6px;background:#fff;padding:3px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit}
@@ -197,7 +216,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '4.1';
+const APPVER = '4.2';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -508,7 +527,19 @@ function kundeInfo(name){
 }
 /* ================= Startseite: Kacheln ================= */
 function kachel(a, ico, titel, zeile, warn){
-  return `<button class="kachel" data-a="${a}"><span class="kico">${ico}</span><b>${titel}</b><span class="ksub${warn?' kwarn':''}">${zeile}</span></button>`;
+  return `<button class="kachel${warn?' kWarn':''}" data-a="${a}"><span class="kico">${ico}</span><b>${titel}</b><span class="ksub${warn?' kwarn':''}">${zeile}</span></button>`;
+}
+function heuteBox(){
+  const jetzt=new Date(), h=today(), m=addDays(h,1), std=jetzt.getHours();
+  const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  const gruss=std<11?'Guten Morgen':std<18?'Guten Tag':'Guten Abend';
+  let E=[]; try{ E=kalEintraege().filter(e=>(e.d===h||e.d===m) && !e.rot); }catch(x){}
+  const ue=(()=>{ try{ return kalEintraege().filter(e=>e.rot).length; }catch(x){ return 0; } })();
+  const zeilen=E.slice(0,4).map(e=>{ const [ico]=KAL_TYP[e.typ]||['•']; return `<div class="hbZ" data-a="${e.a}" ${e.id?`data-id="${e.id}"`:''} ${e.i!=null?`data-i="${e.i}"`:''} ${e.n?`data-n="${esc(e.n)}"`:''}><span>${ico}</span><span>${esc(e.txt)}${e.kunde?' · '+esc(e.kunde):''}</span><small>${e.d===h?'heute':'morgen'}${e.z?' '+esc(e.z):''}</small></div>`; }).join('');
+  return `<div class="heuteBox"><div class="hbGruss">${gruss}, Guido</div><div class="hbDatum">${['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][jetzt.getDay()]}, ${jetzt.getDate()}. ${MON[jetzt.getMonth()]} ${jetzt.getFullYear()}</div>
+   ${zeilen || '<div class="hbLeer">Heute und morgen keine Termine oder Fristen.</div>'}
+   ${E.length>4?`<div class="hbZ" data-a="kalender"><span>📅</span><span>${E.length-4} weitere im Kalender</span></div>`:''}
+   ${ue?`<div class="hbZ" data-a="kalender" style="background:rgba(255,255,255,.95);color:#C1272D;font-weight:700"><span>⚠</span><span>${ue} überfällig – ansehen</span></div>`:''}</div>`;
 }
 function vStart(){
   const ungesichert = list.filter(b=>(b.updated||0)>(b.lastExport||0)).length;
@@ -521,6 +552,7 @@ function vStart(){
   return `<div class="bar barStart"><div class="brandbox"><img src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div><h1 class="sr">WEINAND-Brandschutzschulungen</h1><button data-a="scan">📷 QR</button></div>
   <main>
    ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
+   ${heuteBox()}
    ${zeitBanner()}
    ${ungesichert && !(autoSichMoeglich() && localStorage.getItem('wb_sichOrdner') && sichStatus!=='frei')?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
    <input type="text" id="gsuch" placeholder="🔍 Kunde oder Prüfobjekt suchen (Name, Kd-Nr., Tür-Nr. …)" style="margin:4px 0 12px;font-size:17px;padding:12px" autocomplete="off">
@@ -667,20 +699,27 @@ function vKunde(){
     ${stand('Prüfungen überfällig', I.rot, I.rot>0)}
     ${stand('nächste Prüfung', naechste?esc(fmtD(naechste)):'–', I.gelb>0)}
    </div>
-   <div class="kakt">
-    <button class="btn main" data-a="kNeu" data-n="${esc(name)}" data-k="${esc(k.kdnr||'')}">＋ Neue Begehung</button>
-    ${lb&&!lb.locked?`<button class="btn" data-a="open" data-id="${lb.id}">▶ Begehung fortsetzen</button>`:''}
-    <button class="btn" data-a="kPlanSprung">🗺 Pläne (${kplaene(name).length})</button>
-    <button class="btn" data-a="kArt" data-art="loescher">🧯 Feuerlöscher (${objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').length})</button>
-    <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
-    <button class="btn" data-a="tmNeu" data-n="${esc(name)}">📅 Termin</button>
-    ${(()=>{ const l=zeitLaeuft(); return l&&kKey(l.kunde)===kKey(name)?`<button class="btn" style="border-color:#1d7a34;color:#1d7a34" data-a="zStopp">⏹ Zeit stoppen (<span class="zUhr">${hm(zMin(l))}</span>)</button>`:`<button class="btn" data-a="zStartK" data-n="${esc(name)}">⏱ Zeit starten</button>`; })()}
-    <button class="btn" data-a="belNeuReK" data-n="${esc(name)}">🧾 Rechnung</button>
-    <button class="btn" data-a="schNeuK" data-n="${esc(name)}">🎓 Schulung</button>
-    <button class="btn" data-a="kDokSprung">📁 Dokumente</button>
-    <button class="btn" data-a="kAbrSprung">💶 Abrechnung${(()=>{ const R=rechnungenVon(k.kdnr).filter(reOffen).length, E=abrOffen().filter(a=>kKey(a.kunde)===kKey(name)).length; return (R||E)?' ('+[R?R+' Rg. offen':'',E?E+' erfasst':''].filter(Boolean).join(', ')+')':''; })()}</button>
-    <button class="btn" data-a="scan">📷 QR scannen</button>
+   <div class="kHaupt">
+    <button class="btn main big" data-a="kNeu" data-n="${esc(name)}" data-k="${esc(k.kdnr||'')}">＋ Neue Begehung</button>
+    ${lb&&!lb.locked?`<button class="btn big" data-a="open" data-id="${lb.id}">▶ Begehung fortsetzen</button>`:''}
    </div>
+   ${(()=>{ const ki=(a,ico,txt,z,rot,extra)=>`<button class="kIcon${extra&&extra.cls?' '+extra.cls:''}" data-a="${a}" ${extra&&extra.attr||''}><span class="ki">${ico}</span>${txt}${z?`<span class="kz${rot?' rot':''}">${z}</span>`:''}</button>`;
+     const nA=`data-n="${esc(name)}"`, l=zeitLaeuft(), lauf=l&&kKey(l.kunde)===kKey(name);
+     const nL=objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').length, nO=objekte.filter(o=>kKey(o.kunde)===kKey(name)).length, oR=objekte.filter(o=>kKey(o.kunde)===kKey(name)&&oStatus(o)==='rot').length;
+     const R=rechnungenVon(k.kdnr).filter(reOffen).length, E=abrOffen().filter(a=>kKey(a.kunde)===kKey(name)).length, RU=rechnungenVon(k.kdnr).filter(reUeber).length;
+     const D=(kdokListe(name)||{dateien:[]}).dateien.length + kdoks().filter(d=>kKey(d.kunde)===kKey(name)).length;
+     return `<div class="kIcons">
+      ${ki('kPlanSprung','🗺','Pläne',kplaene(name).length||'')}
+      ${ki('kArt','🧯','Feuerlöscher',nL||'',false,{attr:'data-art="loescher"'})}
+      ${ki('kObjAlle','🗂','Prüfobjekte',oR||nO||'',!!oR)}
+      ${ki('kAbrSprung','💶','Abrechnung',(R+E)||'',!!RU)}
+      ${ki('belNeuReK','🧾','Rechnung','',false,{attr:nA})}
+      ${lauf?ki('zStopp','⏹',`Zeit stoppen <span class="zUhr">${hm(zMin(l))}</span>`,'',false,{cls:'lauft'}):ki('zStartK','⏱','Zeit starten','',false,{attr:nA})}
+      ${ki('tmNeu','📅','Termin','',false,{attr:nA})}
+      ${ki('schNeuK','🎓','Schulung','',false,{attr:nA})}
+      ${ki('kDokSprung','📁','Dokumente',D||'')}
+      ${ki('scan','📷','QR scannen','')}
+     </div>`; })()}
    <div class="card"><h2 style="margin-top:0">✅ Aufgaben (${KA.length})</h2>
     ${KA.map(a=>{ const ue=a.faellig&&a.faellig<today(); return `<div class="item"><input type="checkbox" data-auf="${a.id}" style="width:26px;height:26px;flex:none;margin:0 4px 0 0"><div class="grow">${esc(a.text)}<br><span class="small" style="${ue?'color:#C1272D;font-weight:700':'color:#666'}">${a.faellig?'bis '+esc(fmtD(a.faellig))+(ue?' – überfällig':''):'ohne Termin'}</span></div></div>`; }).join('')}
     <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="kAufText" placeholder="Neue Aufgabe für diesen Kunden …" style="flex:1" autocomplete="off"><input type="date" id="kAufDat" style="width:auto"><button class="btn main" style="width:auto;margin:0" data-a="kAufAdd">＋</button></div></div>
