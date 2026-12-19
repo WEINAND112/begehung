@@ -72,6 +72,20 @@ h3{font-size:16px;margin:16px 0 8px;color:#C1272D;text-transform:uppercase;lette
 canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;background:#fff;touch-action:none;display:block}
 .lockinfo{background:#eef7ef;border:1px solid #1d7a34;color:#124d21;border-radius:12px;padding:12px;margin-bottom:14px;font-weight:600}
 .warnbox{background:#fff4e5;border:1px solid #e07000;border-radius:12px;padding:12px;margin-bottom:14px}
+.brandbox.bbKlein{height:58px;padding:5px 12px}
+.seitenTitel{font-size:24px;margin:14px 16px 2px;color:#222}
+.kacheln{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kachel{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;border:1px solid #ddd;border-left:6px solid #C1272D;border-radius:14px;padding:16px;min-height:130px;cursor:pointer;font:inherit;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kachel:active{transform:scale(.98)}
+.kachel .kico{font-size:34px;line-height:1}
+.kachel > b{font-size:20px;margin-top:4px}
+.kachel .ksub{font-size:14px;color:#666}
+.kachel .ksub.kwarn b{color:#C1272D}
+@media (min-width:900px){ .kacheln{grid-template-columns:repeat(4,1fr)} }
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
+.chip.on{background:#C1272D;border-color:#C1272D;color:#fff;font-weight:700}
+body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;border:4px dashed #C1272D;border-radius:16px;background:rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#C1272D;z-index:999;pointer-events:none}
 .errbox{background:#fde8e8;border:2px solid #C1272D;border-radius:12px;padding:12px;margin-bottom:14px}
 .vlist{margin:6px 0;padding-left:0;list-style:none}
 .vlist li{padding:6px 0;border-bottom:1px solid #eee}
@@ -163,10 +177,10 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
-<input type="file" id="planIn" accept="image/*,application/pdf" hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" hidden>
+<input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden>
 <script>
 "use strict";
-const APPVER = '2.7.1';
+const APPVER = '2.8';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -423,6 +437,9 @@ function render(keepScroll){
   if(view==='start') app.innerHTML = vStart();
   else if(view==='kunde') app.innerHTML = vKunde();
   else if(view==='kundeEdit') app.innerHTML = vKundeEdit();
+  else if(view==='kundeSchnell') app.innerHTML = vKundeSchnell();
+  else if(view==='aufgaben') app.innerHTML = vAufgaben();
+  else if(view==='objAlle') app.innerHTML = vObjAlle();
   else if(view==='kplan') app.innerHTML = vKPlan();
   else if(view==='kunden') app.innerHTML = vKunden();
   else if(view==='offen') app.innerHTML = vOffenSeite();
@@ -454,8 +471,93 @@ function kundeInfo(name){
   const rot=O.filter(o=>oStatus(o)==='rot').length, gelb=O.filter(o=>oStatus(o)==='gelb').length;
   return {kd,B,O,M,rot,gelb, ue:M.filter(r=>overdue(r.m)).length};
 }
+/* ================= Startseite: Kacheln ================= */
+function kachel(a, ico, titel, zeile, warn){
+  return `<button class="kachel" data-a="${a}"><span class="kico">${ico}</span><b>${titel}</b><span class="ksub${warn?' kwarn':''}">${zeile}</span></button>`;
+}
 function vStart(){
   const ungesichert = list.filter(b=>(b.updated||0)>(b.lastExport||0)).length;
+  const ks=alleKunden(), A=aufgaben().filter(a=>!a.erledigt), Auto=autoAufgaben();
+  const aUe=A.filter(a=>a.faellig&&a.faellig<today()).length+Auto.filter(x=>x.rot).length;
+  const oRot=objekte.filter(o=>oStatus(o)==='rot').length, oGelb=objekte.filter(o=>oStatus(o)==='gelb').length;
+  const entw=list.filter(b=>!b.locked).length;
+  const such=ks.map(k=>`<div class="item kzeile gs" style="display:none" data-a="kunde" data-n="${esc(k.name)}" data-such="${esc((k.name+' '+(k.kdnr||'')).toLowerCase())}">👥<div class="grow"><b>${esc(k.name)}</b>${k.kdnr?` <span class="muted">· ${esc(k.kdnr)}</span>`:''}<br><span class="small muted">Kunde</span></div><span class="pfeil">›</span></div>`).join('')
+   + objekte.map(o=>`<div class="item kzeile gs" style="display:none" data-a="oOpenG" data-id="${o.id}" data-such="${esc((o.nr+' '+(o.standort||'')+' '+o.kunde+' '+(ARTEN[o.art]?ARTEN[o.art].name:'')).toLowerCase())}">${dot(oStatus(o))}<div class="grow"><b>${esc(o.nr)}</b> ${esc(o.standort||'')}<br><span class="small muted">${esc(ARTEN[o.art]?ARTEN[o.art].name:'')} · ${esc(o.kunde)}</span></div><span class="pfeil">›</span></div>`).join('');
+  return `<div class="bar barStart"><div class="brandbox"><img src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div><h1 class="sr">WEINAND-Brandschutzschulungen</h1><button data-a="scan">📷 QR</button></div>
+  <main>
+   ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
+   ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
+   <input type="text" id="gsuch" placeholder="🔍 Kunde oder Prüfobjekt suchen (Name, Kd-Nr., Tür-Nr. …)" style="margin:4px 0 12px;font-size:17px;padding:12px" autocomplete="off">
+   <div id="gsErg" class="card" style="display:none;padding:6px 12px">${such}<p class="muted" id="gsLeer" style="display:none">Nichts gefunden.</p></div>
+   <div class="kacheln" id="kacheln">
+    ${kachel('aufgaben','✅','WBS-Aufgaben', (A.length+Auto.length)?`${A.length} eigene · ${Auto.length} von der App${aUe?' · <b>'+aUe+' dringend</b>':''}`:'nichts offen', aUe)}
+    ${kachel('kunden','👥','Kunden', `${ks.length} Kunden`)}
+    ${kachel('objAlle','🧯','Prüfobjekte', objekte.length?`${objekte.length} gesamt${oRot?' · <b>'+oRot+' überfällig</b>':''}${oGelb?' · '+oGelb+' bald':''}`:'noch keine', oRot)}
+    ${kachel('liste','📋','Begehungen', `${list.length} gesamt${entw?' · '+entw+' in Arbeit':''}`)}
+   </div>
+   <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button></div>
+   ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
+   <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
+   <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+  </main>`;
+}
+/* Kopf der Bereichsseiten: Zurück + Logo mit Claim + Seitentitel */
+function bereichKopf(titel, ico, rechts){
+  return `<div class="bar barStart"><button data-a="start">← Start</button><div class="brandbox bbKlein"><img src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div>${rechts||''}</div>
+  <h1 class="seitenTitel">${ico} ${titel}</h1>`;
+}
+/* ================= WBS-Aufgaben ================= */
+function aufRoh(){ try{ return JSON.parse(localStorage.getItem('wb_aufgaben')||'[]'); }catch(e){ return []; } }
+const aufgaben = ()=>aufRoh().filter(a=>!a.geloescht);
+function setAufgaben(a){ localStorage.setItem('wb_aufgaben', JSON.stringify(a)); }
+function autoAufgaben(){
+  const r=[];
+  const nachKunde={}; objekte.forEach(o=>{ const s=oStatus(o); if(s==='rot'||s==='gelb'){ const k=nachKunde[o.kunde]=nachKunde[o.kunde]||{rot:0,gelb:0}; k[s]++; } });
+  Object.entries(nachKunde).forEach(([k,v])=>r.push({rot:v.rot>0, a:'kunde', n:k, txt:`${k}: ${v.rot?v.rot+' Prüfung'+(v.rot>1?'en':'')+' überfällig':''}${v.rot&&v.gelb?', ':''}${v.gelb?v.gelb+' in 30 Tagen fällig':''}`}));
+  const mU={}; list.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach(m=>{ if(overdue(m)) mU[b.kunde]=(mU[b.kunde]||0)+1; }));
+  Object.entries(mU).forEach(([k,n])=>r.push({rot:true, a:'kunde', n:k, txt:`${k}: ${n} Mangel-Frist${n>1?'en':''} abgelaufen – nachfassen`}));
+  list.filter(b=>!b.locked).forEach(b=>r.push({rot:false, a:'open', id:b.id, txt:`Begehung ${b.kunde||'ohne Kunde'} vom ${fmtD(b.datum)} noch nicht abgeschlossen`}));
+  const ung=list.filter(b=>(b.updated||0)>(b.lastExport||0)).length; if(ung) r.push({rot:true, a:'exportAll', txt:`${ung} Begehung${ung>1?'en':''} nicht gesichert`});
+  if(kundenOffen().length) r.push({rot:false, a:'kSenden', txt:`${kundenOffen().length} geänderte Kunden an den Laptop senden (Excel-Kundenakte)`});
+  return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
+}
+let aufKunde='';
+function vAufgaben(){
+  const A=aufgaben(), Auto=autoAufgaben();
+  const offen=A.filter(a=>!a.erledigt).sort((x,y)=>(x.faellig||'9999').localeCompare(y.faellig||'9999')), erl=A.filter(a=>a.erledigt).sort((x,y)=>(y.geaendert||'').localeCompare(x.geaendert||''));
+  const zeile=a=>{ const ue=!a.erledigt&&a.faellig&&a.faellig<today(); return `<div class="item" style="align-items:flex-start"><input type="checkbox" data-auf="${a.id}" ${a.erledigt?'checked':''} style="width:26px;height:26px;flex:none;margin:2px 4px 0 0"><div class="grow"${a.erledigt?' style="text-decoration:line-through;color:#888"':''}>${esc(a.text)}<br><span class="small ${ue?'':'muted'}" style="${ue?'color:#C1272D;font-weight:700':''}">${a.faellig?'bis '+esc(fmtD(a.faellig))+(ue?' – überfällig':''):'ohne Termin'}${a.kunde?` · <a href="#" data-a="kunde" data-n="${esc(a.kunde)}" style="color:#C1272D">${esc(a.kunde)}</a>`:''}</span></div><button class="btn" style="width:auto;margin:0;padding:6px 10px" data-a="aufDel" data-id="${a.id}" title="löschen">✕</button></div>`; };
+  return `${bereichKopf('WBS-Aufgaben','✅')}<main>
+   <div class="card"><h2 style="margin-top:0">＋ Neue Aufgabe</h2>
+    <input type="text" id="aufText" placeholder="z. B. Angebot Feuerlöscher an fitZone schicken" autocomplete="off" style="font-size:17px;padding:12px">
+    <div class="row2" style="margin-top:8px"><label class="f"><span>bis wann (optional)</span><input type="date" id="aufDat"></label>
+     <label class="f"><span>Kunde (optional)</span><select id="aufKd"><option value="">– kein Kunde –</option>${alleKunden().map(k=>`<option ${kKey(k.name)===kKey(aufKunde)?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label></div>
+    <button class="btn main" style="margin-top:8px" data-a="aufAdd">✓ Aufgabe speichern</button></div>
+   <div class="card"><h2 style="margin-top:0">Meine Aufgaben (${offen.length})</h2>${offen.map(zeile).join('')||'<p class="muted">Keine offenen Aufgaben.</p>'}</div>
+   <div class="card"><h2 style="margin-top:0">Von der App erkannt (${Auto.length})</h2>
+    ${Auto.map(x=>`<div class="item kzeile" data-a="${x.a}" ${x.n?`data-n="${esc(x.n)}"`:''} ${x.id?`data-id="${x.id}"`:''}>${dot(x.rot?'rot':'gelb')}<div class="grow">${esc(x.txt)}</div><span class="pfeil">›</span></div>`).join('')||'<p class="muted">Alles erledigt – keine fälligen Prüfungen, Fristen oder offenen Begehungen.</p>'}</div>
+   ${erl.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Erledigt (${erl.length})</summary>${erl.slice(0,50).map(zeile).join('')}</details>`:''}
+  </main>`;
+}
+function aufgabeNeu(text, faellig, kunde){
+  text=String(text||'').trim(); if(!text) return false;
+  const a=aufRoh(); a.push({id:uid(), text, faellig:faellig||'', kunde:kunde||'', erledigt:false, erstellt:nowIso(), geaendert:nowIso()}); setAufgaben(a); return true;
+}
+/* ================= Prüfobjekte aller Kunden ================= */
+let objFilter='';
+function vObjAlle(){
+  const arten=[...new Set(objekte.map(o=>o.art))].sort((a,b)=>Object.keys(ARTEN).indexOf(a)-Object.keys(ARTEN).indexOf(b));
+  const O=objekte.filter(o=>!objFilter||o.art===objFilter);
+  const grp=[['rot','Überfällig'],['gelb','In den nächsten 30 Tagen fällig'],['neu','Noch nie geprüft'],['gruen','In Ordnung']];
+  const z=o=>`<div class="item kzeile" data-a="oOpenG" data-id="${o.id}">${dot(oStatus(o))}<div class="grow"><b>${esc(o.nr)}</b> ${esc(o.standort||'')}<br><span class="small muted">${esc(o.kunde)} · ${esc(ARTEN[o.art]?ARTEN[o.art].name:o.art)} · nächste ${oNext(o)?esc(fmtD(oNext(o))):'–'}</span></div><span class="pfeil">›</span></div>`;
+  return `${bereichKopf('Prüfobjekte','🧯','<button data-a="scan">📷 QR</button>')}<main>
+   <div class="chips"><button class="chip${!objFilter?' on':''}" data-a="objF" data-v="">Alle (${objekte.length})</button>${arten.map(a=>`<button class="chip${objFilter===a?' on':''}" data-a="objF" data-v="${a}">${esc(ARTEN[a]?ARTEN[a].name:a)} (${objekte.filter(o=>o.art===a).length})</button>`).join('')}</div>
+   ${O.length?grp.map(([s,t])=>{ const L=O.filter(o=>oStatus(o)===s).sort((a,b)=>(oNext(a)||'').localeCompare(oNext(b)||'')||a.kunde.localeCompare(b.kunde)); if(!L.length) return '';
+     return s==='gruen'?`<details class="card"><summary style="cursor:pointer;font-weight:700">${t} (${L.length})</summary>${L.map(z).join('')}</details>`:`<div class="card"><h2 style="margin-top:0">${t} (${L.length})</h2>${L.map(z).join('')}</div>`; }).join('')
+    :'<p class="muted">Noch keine Prüfobjekte. Neue Prüfobjekte legst du beim Kunden an (Kunden → Kunde → Prüfobjekte).</p>'}
+  </main>`;
+}
+/* ================= Kundenliste ================= */
+function vKunden(){
   const ks=alleKunden();
   const rows=ks.map(k=>{ const I=kundeInfo(k.name);
     const ort = I.kd&&I.kd.anschrift ? String(I.kd.anschrift).split('\n').slice(-1)[0] : (I.B[0]&&I.B[0].objekt||'');
@@ -463,17 +565,12 @@ function vStart(){
     return `<div class="card item lstItem kzeile" data-a="kunde" data-n="${esc(k.name)}" data-such="${esc((k.name+' '+(k.kdnr||'')+' '+ort+' '+I.O.map(o=>o.nr+' '+(o.standort||'')).join(' ')).toLowerCase())}">
       ${dot(st)}<div class="grow"><b>${esc(k.name)}</b>${k.kdnr?` <span class="muted">· ${esc(k.kdnr)}</span>`:''}<br><span class="small muted">${esc(ort)}</span></div>
       <div class="kbad">${I.M.length?`<span class="badge ${I.ue?'A':'B'}">${I.M.length} Mängel</span>`:''}${I.rot?`<span class="badge A">${I.rot} Prüfung fällig</span>`:''}${I.gelb?`<span class="badge B">${I.gelb} bald</span>`:''}</div><span class="pfeil">›</span></div>`; }).join('');
-  return `<div class="bar barStart"><div class="brandbox"><img src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div><h1 class="sr">WEINAND-Brandschutzschulungen</h1><button data-a="scan">📷 QR</button></div>
+  return `${bereichKopf('Kunden','👥','<button data-a="scan">📷 QR</button>')}
   <main>
-   ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
-   ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
-   <input type="text" id="such" placeholder="🔍 Kunde, Kundennummer, Ort oder Objekt suchen" style="margin:4px 0 12px;font-size:17px;padding:12px">
-   ${rows||'<div class="card muted">Noch keine Kunden. Tippe unten auf „Laden“ und wähle die Kundenliste – oder lege einen neuen Kunden an.</div>'}
-   <button class="btn" style="width:100%;margin-top:6px" data-a="kNeuKunde">＋ Neuer Kunde</button>
-   <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button><button class="btn" style="flex:1" data-a="liste">📋 Alle Begehungen</button></div>
-   ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
-   <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
-   <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+   <button class="btn main" style="width:100%;margin:0 0 10px" data-a="kSchnell">＋ Neuer Kunde</button>
+   <input type="text" id="such" placeholder="🔍 Kunde, Kundennummer, Ort oder Objekt suchen" style="margin:4px 0 12px;font-size:17px;padding:12px" autocomplete="off">
+   <button class="btn main" id="suchNeu" style="width:100%;margin:0 0 10px;display:none" data-a="kSchnell"></button>
+   ${rows||'<div class="card muted">Noch keine Kunden. Auf der Startseite „📂 Laden“ → Kundenliste wählen – oder oben „＋ Neuer Kunde“.</div>'}
   </main>`;
 }
 function vKunde(){
@@ -491,7 +588,8 @@ function vKunde(){
   const mRows=I.M.sort((a,c)=>(a.m.frist||'9').localeCompare(c.m.frist||'9')).slice(0,15).map(r=>`<div class="item kzeile" data-a="openM" data-id="${r.b.id}" data-i="${r.i}"><span class="badge ${esc(r.m.prio)}">${esc(r.m.prio)}</span><div class="grow">Nr. ${r.m.nr} · ${esc((r.m.text||'').slice(0,70))}<br><span class="small" style="${overdue(r.m)?'color:#C1272D;font-weight:700':''}">Frist ${esc(fmtD(r.m.frist))||'–'}${overdue(r.m)?' – überfällig':''}</span></div><span class="pfeil">›</span></div>`).join('');
   const naechste = I.O.map(oNext).filter(Boolean).sort()[0];
   const stand = (lbl,val,warn)=>`<div class="kst${warn?' warn':''}"><b>${val}</b><span>${lbl}</span></div>`;
-  return `<div class="bar"><button data-a="start">← Start</button><h1>${esc(name)}</h1></div><main>
+  const KA=aufgaben().filter(a=>!a.erledigt && kKey(a.kunde)===kKey(name)).sort((x,y)=>(x.faellig||'9999').localeCompare(y.faellig||'9999'));
+  return `<div class="bar"><button data-a="kunden">← Kunden</button><h1>${esc(name)}</h1><button data-a="start" title="Startseite">⌂</button></div><main>
    <div class="card">
     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:20px">${esc(name)}</b>${k.kdnr?`<br><span class="muted">Kundennummer ${esc(k.kdnr)}</span>`:''}</div>
      <button class="btn" style="width:auto;margin:0" data-a="kEdit">✏️ Bearbeiten</button></div>
@@ -513,6 +611,9 @@ function vKunde(){
     <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
     <button class="btn" data-a="scan">📷 QR scannen</button>
    </div>
+   <div class="card"><h2 style="margin-top:0">✅ Aufgaben (${KA.length})</h2>
+    ${KA.map(a=>{ const ue=a.faellig&&a.faellig<today(); return `<div class="item"><input type="checkbox" data-auf="${a.id}" style="width:26px;height:26px;flex:none;margin:0 4px 0 0"><div class="grow">${esc(a.text)}<br><span class="small" style="${ue?'color:#C1272D;font-weight:700':'color:#666'}">${a.faellig?'bis '+esc(fmtD(a.faellig))+(ue?' – überfällig':''):'ohne Termin'}</span></div></div>`; }).join('')}
+    <div style="display:flex;gap:8px;margin-top:6px"><input type="text" id="kAufText" placeholder="Neue Aufgabe für diesen Kunden …" style="flex:1" autocomplete="off"><input type="date" id="kAufDat" style="width:auto"><button class="btn main" style="width:auto;margin:0" data-a="kAufAdd">＋</button></div></div>
    ${mRows?`<div class="card"><h2 style="margin-top:0">Offene Mängel (${I.M.length})</h2>${mRows}</div>`:''}
    <div class="card"><h2 style="margin-top:0">Begehungen</h2>
     ${bRows||'<p class="muted">Noch keine Begehung.</p>'}${I.B.length>8?`<p class="muted">… ${I.B.length-8} ältere unter „Alle Begehungen“</p>`:''}</div>
@@ -521,25 +622,6 @@ function vKunde(){
     <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
     ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
    ${vKPlaeneListe()}
-  </main>`;
-}
-function vKunden(){
-  const ks=alleKunden();
-  const rows=ks.map(k=>{
-    const B=list.filter(b=>kKey(b.kunde)===kKey(k.name)).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
-    const O=objekte.filter(o=>kKey(o.kunde)===kKey(k.name));
-    let off=0; B.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach(m=>{ if(isMangel(m)&&m.status!=='geprueft') off++; }));
-    const rot=O.filter(o=>oStatus(o)==='rot').length;
-    const kd=kundenListe().find(x=>kKey(x.firma)===kKey(k.name));
-    return `<div class="card lstItem" data-such="${esc((k.name+' '+(k.kdnr||'')).toLowerCase())}">
-      <b>${esc(k.name)}</b>${k.kdnr?` <span class="muted">· Kd-Nr. ${esc(k.kdnr)}</span>`:''}<br>
-      <span class="small muted">${kd&&kd.anschrift?esc(String(kd.anschrift).split('\n').join(', '))+' · ':''}${B.length} Begehung${B.length===1?'':'en'}${B[0]?' (zuletzt '+esc(fmtD(B[0].datum))+')':''} · ${O.length} Prüfobjekte</span><br>
-      ${off?`<span class="badge B">${off} Mängel offen</span>`:''}${rot?`<span class="badge A">${rot} Prüfungen überfällig</span>`:''}
-      <div class="btns" style="margin-top:8px"><button class="btn main" data-a="kNeu" data-n="${esc(k.name)}" data-k="${esc(k.kdnr||'')}">＋ Begehung</button><button class="btn" data-a="kObj" data-n="${esc(k.name)}">🗂 Prüfobjekte</button>${B[0]?`<button class="btn" data-a="open" data-id="${B[0].id}">📄 Letzte Begehung</button>`:''}</div></div>`;
-  }).join('');
-  return `<div class="bar"><button data-a="start">← Start</button><h1>Kunden</h1></div><main>
-   ${ks.length>3?'<input type="text" id="such" placeholder="🔍 Kunde oder Kundennummer suchen" style="margin-bottom:12px">':''}
-   ${rows||'<p class="muted">Noch keine Kunden. Kundenliste laden (Start → Laden) oder eine Begehung anlegen.</p>'}
   </main>`;
 }
 function vOffenSeite(){
@@ -1153,7 +1235,7 @@ async function exportAll(){
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh()});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1166,8 +1248,9 @@ async function importMulti(o){
   let kpN=0; if(o.kplaene && typeof o.kplaene==='object'){ const a=kpAlle(); a._geaendert=a._geaendert||{}; const g=o.kplaene._geaendert||{};
     for(const k of Object.keys(o.kplaene)){ if(k==='_geaendert') continue; if(!a[k] || (g[k]||0)>(a._geaendert[k]||0)){ a[k]=o.kplaene[k]; a._geaendert[k]=g[k]||Date.now(); kpN++; for(const p of a[k]) if(fotos[p.id]) await dbPut('fotos',{id:p.id,data:fotos[p.id]}); } }
     localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
+  let aufN=0; if(Array.isArray(o.aufgaben)){ const a=aufRoh(); o.aufgaben.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAufgaben(a); }
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
-  if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; const t=[objN?objN+' Prüfobjekte':'', kN?kN+' geänderte Kunden':'', kpN?'Pläne von '+kpN+' Kunden':''].filter(Boolean); if(t.length){ render(); alert(t.join(', ')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
+  if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; const t=[objN?objN+' Prüfobjekte':'', kN?kN+' geänderte Kunden':'', kpN?'Pläne von '+kpN+' Kunden':'', aufN?aufN+' Aufgaben':''].filter(Boolean); if(t.length){ render(); alert(t.join(', ')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
   let neu=0, upd=0, skip=0, hashBad=[];
   for(const b of arr){
@@ -1215,6 +1298,38 @@ function kundeBearbeiten(name){
   kEditAlt=kEdit.firma||''; view='kundeEdit'; render(); window.scrollTo(0,0);
 }
 function neuerKunde(){ kEdit={kdnr:naechsteKdnr(), firma:'', anschrift:'', mail:'', ansprechpartner:[{name:'',funktion:'',mail:'',tel:''}], objekt:OBJ_LABELS.map(l=>[l,'']), neu:true}; kEditAlt=''; view='kundeEdit'; render(); window.scrollTo(0,0); }
+/* Schnell-Anlage: nur das Nötigste, Kundennummer automatisch */
+function kundeSchnell(vorschlag){
+  const v=String(vorschlag||'').trim(); const nr=/^\d+$/.test(v);
+  kEdit={kdnr:nr?v:naechsteKdnr(), firma:nr?'':v, _str:'', _ort:'', anschrift:'', mail:'', ansprechpartner:[{name:'',funktion:'',mail:'',tel:''}], objekt:OBJ_LABELS.map(l=>[l,'']), neu:true, schnell:true};
+  kEditAlt=''; view='kundeSchnell'; render(); window.scrollTo(0,0);
+  setTimeout(()=>{ const f=document.querySelector('[data-ke="firma"]'); if(f){ f.focus(); f.setSelectionRange(f.value.length,f.value.length); } },50);
+}
+function vKundeSchnell(){
+  const k=kEdit, ap=k.ansprechpartner[0];
+  const inp=(attr,val,ph,type,extra)=>`<input type="${type||'text'}" ${attr} value="${esc(val||'')}" placeholder="${esc(ph||'')}" ${extra||''}>`;
+  return `<div class="bar"><button data-a="kEditAbbr">← Zurück</button><h1>Neuer Kunde</h1></div><main>
+   <div class="card">
+    <label class="f"><span>Firma / Name *</span>${inp('data-ke="firma"',k.firma,'z. B. Muster GmbH','text','autocomplete="off" style="font-size:19px;padding:12px"')}</label>
+    <label class="f"><span>Straße, Nr.</span>${inp('data-ke="_str"',k._str,'z. B. Hauptstraße 5','text','autocomplete="off"')}</label>
+    <label class="f"><span>PLZ Ort</span>${inp('data-ke="_ort"',k._ort,'z. B. 54595 Prüm','text','autocomplete="off"')}</label>
+    <div class="row2"><label class="f"><span>Ansprechpartner</span>${inp('data-kap="0" data-kf="name"',ap.name,'Vor- und Nachname','text','autocomplete="off"')}</label>
+     <label class="f"><span>Telefon</span>${inp('data-kap="0" data-kf="tel"',ap.tel,'','tel')}</label></div>
+    <label class="f"><span>E-Mail (für den Bericht)</span>${inp('data-kap="0" data-kf="mail"',ap.mail,'','email')}</label>
+    <p class="small muted" style="margin:8px 0 0">Kundennummer: <b>${esc(k.kdnr)}</b> (automatisch) · Nur „Firma“ ist Pflicht – alles andere kannst du später ergänzen.</p>
+   </div>
+   <button class="btn main big" data-a="kSchnellOk" data-beg="1">✓ Anlegen und Begehung starten</button>
+   <div class="btns" style="margin-top:8px"><button class="btn" style="flex:1" data-a="kSchnellOk" data-beg="0">✓ Nur anlegen</button><button class="btn" style="flex:1" data-a="kSchnellMehr">Mehr Felder …</button></div>
+  </main>`;
+}
+function schnellZuNormal(){ const k=kEdit; k.anschrift=[k._str,k._ort].map(x=>String(x||'').trim()).filter(Boolean).join('\n'); delete k._str; delete k._ort; delete k.schnell; }
+async function kundeSchnellSpeichern(beg){
+  if(!String(kEdit.firma||'').trim()){ alert('Bitte Firma / Name eintragen.'); const f=document.querySelector('[data-ke="firma"]'); if(f) f.focus(); return; }
+  schnellZuNormal(); const nm=kEdit.firma.trim(), nr=String(kEdit.kdnr).trim();
+  await kundeSpeichern();
+  if(kEdit){ kEdit.schnell=true; view='kundeSchnell'; return; }   // Prüfung fehlgeschlagen
+  if(beg) await kundeNeueBegehung(nm, nr);
+}
 function vKundeEdit(){
   const k=kEdit;
   const inp=(attr,val,ph,type)=>`<input type="${type||'text'}" ${attr} value="${esc(val||'')}" placeholder="${esc(ph||'')}">`;
@@ -1267,7 +1382,7 @@ async function kundeSpeichern(){
 async function kundeEntfernen(){
   const k=kEdit; if(!confirm('„'+k.firma+'“ aus der Kundenliste der App entfernen?\n\nBegehungen und Prüfobjekte bleiben erhalten. Die Excel-Kundenakte am Laptop bleibt unverändert.')) return;
   const arr=kundenEigen().filter(e=>String(e.kdnr)!==String(k.kdnr)); arr.push({kdnr:k.kdnr, firma:k.firma, geloescht:true, geaendert:nowIso()}); setKundenEigen(arr);
-  kEdit=null; view='start'; render(); toast('Aus der Kundenliste entfernt');
+  kEdit=null; view='kunden'; render(); toast('Aus der Kundenliste entfernt');
 }
 const kundenOffen = ()=>kundenEigen().filter(e=>(e.geaendert||'')>kundenStand());
 async function kundenSenden(){
@@ -1353,8 +1468,17 @@ async function importFile(file){
     list = (await dbAll('begehungen')).map(migrate); render(); toast('Sicherung geladen ✓');
   }catch(e){ alert('Die Datei konnte nicht geladen werden:\n'+e.message); }
 }
-$('#planIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) addPlan(f).finally(()=>e.target.value=''); });
-$('#kplanIn').addEventListener('change',e=>{ const f=e.target.files[0]; if(f) kpAdd(f).finally(()=>e.target.value=''); });
+$('#planIn').addEventListener('change',e=>{ const f=[...e.target.files]; if(f.length) planeEinfuegen(f).finally(()=>e.target.value=''); });
+$('#kplanIn').addEventListener('change',e=>{ const f=[...e.target.files]; if(f.length) planeEinfuegen(f).finally(()=>e.target.value=''); });
+$('#planCam').addEventListener('change',e=>{ const f=[...e.target.files]; if(f.length) planeEinfuegen(f).finally(()=>e.target.value=''); });
+/* Pläne am Laptop: Bild ins Fenster ziehen oder mit Strg+V einfügen */
+function planZielOk(){ return ((view==='kunde'||view==='kplan') && selKunde) || (view==='edit' && tab==='anlagen' && cur && !locked()); }
+document.addEventListener('dragover',e=>{ if(planZielOk() && e.dataTransfer && [...e.dataTransfer.items||[]].some(i=>i.kind==='file')){ e.preventDefault(); document.body.classList.add('dropOn'); } });
+document.addEventListener('dragleave',e=>{ if(!e.relatedTarget) document.body.classList.remove('dropOn'); });
+document.addEventListener('drop',e=>{ document.body.classList.remove('dropOn'); if(!planZielOk()) return; const f=[...(e.dataTransfer&&e.dataTransfer.files)||[]]; if(!f.length) return; e.preventDefault(); planeEinfuegen(f); });
+document.addEventListener('paste',e=>{ if(!planZielOk()) return; const t=e.target; if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA')) return;
+  const f=[...(e.clipboardData&&e.clipboardData.items)||[]].filter(i=>i.kind==='file' && /^image\//.test(i.type)).map(i=>i.getAsFile()).filter(Boolean);
+  if(f.length){ e.preventDefault(); planeEinfuegen(f.map((x,i)=>new File([x],'Plan '+new Date().toLocaleDateString('de-DE')+(f.length>1?' '+(i+1):'')+'.png',{type:x.type}))); } });
 ['#impIn','#impAny'].forEach(sel=>$(sel).addEventListener('change',e=>{ const f=e.target.files[0]; if(f) importFile(f).finally(()=>e.target.value=''); }));
 
 /* ================= Kopien: neue Version / Nachbegehung ================= */
@@ -1471,15 +1595,31 @@ async function processPlan(file){
     const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h); return c.toDataURL('image/jpeg',0.85);
   } finally{ URL.revokeObjectURL(url); }
 }
-async function addPlan(file){
-  if(!file) return;
-  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){ alert('PDF-Dateien kann die App nicht direkt einlesen.\n\nSo geht es: Den Plan am Laptop öffnen und als Bild speichern (z. B. mit dem Snipping-Tool: Windows-Taste + Umschalt + S), oder den ausgedruckten Plan einfach fotografieren.'); return; }
-  toast('Plan wird gespeichert …');
-  try{ const data=await processPlan(file); const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data;
-    cur.plaene=cur.plaene||[]; cur.plaene.push({id, titel:(file.name||'Plan').replace(/\.[^.]+$/,''), marker:[]});
-    markChange(); logIt('Plan „'+cur.plaene[cur.plaene.length-1].titel+'“ eingefügt'); await flushSave(); render(true); toast('Plan eingefügt ✓');
-  }catch(e){ toast('Plan konnte nicht gespeichert werden!',4000); }
+const planTitel = f=>{ const t=String(f.name||'').replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim(); return (!t||/^(IMG|DSC|PXL|WP|image|Screenshot)[ _-]?\d/i.test(t)) ? 'Plan '+new Date().toLocaleDateString('de-DE') : t; };
+/* Ein Weg für alle Pläne: mehrere Bilder auf einmal, Foto, Ziehen, Strg+V.
+   In der Begehung eingefügte Pläne landen zusätzlich beim Kunden (für die nächste Begehung). */
+async function planeEinfuegen(files){
+  files=(files||[]).filter(Boolean); if(!files.length) return;
+  const pdf=files.filter(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)), bilder=files.filter(f=>!pdf.includes(f));
+  const inBeg = view==='edit' && cur && !locked();
+  const kunde = inBeg ? (cur.kunde||'') : selKunde;
+  let n=0, fehl=0, letzt=-1;
+  if(bilder.length) toast(bilder.length>1?bilder.length+' Pläne werden gespeichert …':'Plan wird gespeichert …');
+  for(const file of bilder){
+    try{ const data=await processPlan(file); const titel=planTitel(file);
+      let kpId='';
+      if(kunde){ const kid=uid(); await dbPut('fotos',{id:kid,data}); fotoCache[kid]=data; const arr=kplaene(kunde); arr.push({id:kid, titel, marker:[], erstellt:nowIso()}); setKplaene(kunde, arr); kpId=kid; letzt=arr.length-1; }
+      if(inBeg){ const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; cur.plaene=cur.plaene||[]; cur.plaene.push(Object.assign({id, titel, marker:[]}, kpId?{kpId}:{})); markChange(); logIt('Plan „'+titel+'“ eingefügt'); }
+      n++;
+    }catch(e){ fehl++; }
+  }
+  if(inBeg && n) await flushSave();
+  if(!inBeg && n===1 && letzt>=0){ kpIdx=letzt; view='kplan'; render(); } else render(true);
+  if(n) toast((n>1?n+' Pläne':'Plan')+' eingefügt ✓'+(kunde?' – auch beim Kunden gespeichert':''),3500);
+  if(fehl) alert(fehl+' Datei(en) konnten nicht als Bild gelesen werden.');
+  if(pdf.length) alert((pdf.length>1?pdf.length+' PDF-Dateien wurden':'Die PDF-Datei wurde')+' nicht eingefügt – die App kann PDF nicht selbst in ein Bild umwandeln.\n\nEinfachster Weg:\n• Am Laptop auf dem Desktop „Kundendaten fürs Tablet“ starten – das wandelt alle Pläne aus dem Kundenordner (07_Flucht_und_Rettungsplaene) um. Danach hier „📂 Laden“ → Kundendaten_WEINAND.json.\n• Oder: PDF öffnen, mit Windows + Umschalt + S ausschneiden und hier mit Strg + V einfügen.\n• Oder: den Plan an der Wand einfach fotografieren.');
 }
+const addPlan = f=>planeEinfuegen([f]);
 function markerLabel(mk, b){
   b=b||cur;
   if(mk.t==='z'){ const z=ZEICHEN[mk.ref]; return z?{txt:'', cls:'mkZ', tip:z.n, z:mk.ref}:null; }
@@ -1507,7 +1647,7 @@ function vPlaene(){
   let h=`<div class="card"><h2 style="margin-top:0">🗺 Pläne</h2>
    <p class="muted">Grundriss oder Flucht- und Rettungsplan als Bild einfügen (Foto oder Bilddatei). Dann oben auswählen, was markiert werden soll, und auf die Stelle im Plan tippen. Markierung antippen = entfernen.</p>
    ${locked()?'':(()=>{ const KP=kplaene(cur.kunde).map((p,k)=>({p,k})).filter(x=>!P.some(q=>q.kpId===x.p.id)); return KP.length?`<label class="f"><span>📁 Plan aus der Kundenakte übernehmen (${KP.length})</span><select id="kpUebern"><option value="">– Plan wählen –</option>${KP.map(x=>`<option value="${x.k}">${esc(x.p.titel)}${(x.p.marker||[]).length?' ('+x.p.marker.length+' Zeichen)':''}</option>`).join('')}</select></label>`:''; })()}
-   ${locked()?'':`<button class="btn main" data-a="planAdd">＋ Plan einfügen (Foto / Bild)</button>
+   ${locked()?'':`${planKnoepfe()}
    <label class="f" style="margin-top:10px"><span>Beim Antippen markieren:</span><select id="planSel" ${dis()}>${opts}</select></label>`}
   </div>`;
   P.forEach((p,i)=>{
@@ -1564,14 +1704,11 @@ function kplaene(name){ return kpAlle()[kKey(name)]||[]; }
 function setKplaene(name, arr){ const a=kpAlle(); a[kKey(name)]=arr; a._geaendert=a._geaendert||{}; a._geaendert[kKey(name)]=Date.now(); localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
 let kpIdx=0, kpSel='', kpLadeLauf=false;
 async function kpBilderLaden(arr){ let neu=0; for(const p of arr){ if(!fotoCache[p.id]){ const f=await dbGet('fotos',p.id); if(f){ fotoCache[p.id]=f.data; neu++; } } } return neu; }
-async function kpAdd(file){
-  if(!file) return;
-  if(/pdf/i.test(file.type)||/\.pdf$/i.test(file.name)){ alert('PDF kann die App nicht selbst lesen.\n\nAm Laptop einmal „Plaene_umwandeln“ ausführen: Dann liegen alle Pläne aus den Kundenakten (Ordner 07_Flucht_und_Rettungsplaene) als Bild in OneDrive → Begehung_Tablet → Plaene → Kunde.\n\nOder den Plan einfach fotografieren.'); return; }
-  toast('Plan wird gespeichert …');
-  try{ const data=await processPlan(file); const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data;
-    const arr=kplaene(selKunde); arr.push({id, titel:(file.name||'Plan').replace(/\.[^.]+$/,'').replace(/_/g,' '), marker:[], erstellt:nowIso()}); setKplaene(selKunde, arr);
-    kpIdx=arr.length-1; view='kplan'; render(); toast('Plan eingefügt ✓');
-  }catch(e){ toast('Plan konnte nicht gespeichert werden!',4000); }
+const kpAdd = f=>planeEinfuegen([f]);
+const istTouch = ()=>matchMedia('(pointer:coarse)').matches;
+function planKnoepfe(){
+  return `<div class="btns" style="margin-top:8px"><button class="btn main" style="flex:1" data-a="planFoto">📷 Plan fotografieren</button><button class="btn main" style="flex:1" data-a="kpAdd">🖼 Bilder wählen</button></div>
+   <p class="small muted" style="margin:6px 2px 0">${istTouch()?'Mehrere Bilder auf einmal möglich.':'Mehrere Bilder auf einmal möglich – oder Bild einfach hierher ziehen bzw. mit <b>Strg + V</b> einfügen (z. B. nach Windows + Umschalt + S).'}</p>`;
 }
 function kpMarkerHtml(m, k, edit, extra){
   let inner='', cls='mk', tip='';
@@ -1612,8 +1749,8 @@ function vKPlan(){
 function vKPlaeneListe(){
   const arr=kplaene(selKunde);
   return `<div class="card" id="kpListe"><h2 style="margin-top:0">🗺 Pläne (FRP, Grundrisse)</h2>
-   ${arr.map((p,i)=>`<div class="item kzeile" data-a="kpOpen" data-i="${i}"><span style="width:64px;flex:none">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" style="width:64px;height:46px;object-fit:cover;border:1px solid #ccc;display:block">`:'🗺'}</span><div class="grow"><b>${esc(p.titel)}</b><br><span class="small muted">${p.quelle?'📁 aus Kundenakte · ':''}${(p.marker||[]).length} Zeichen/Markierungen</span></div><span class="pfeil">›</span></div>`).join('')||'<p class="muted">Noch keine Pläne. Die Pläne aus der Kundenakte kommen automatisch: am Laptop „Kundendaten fürs Tablet“ starten, auf dem Tablet „📂 Laden“ → Begehung_Tablet → Kundendaten_WEINAND.json.</p>'}
-   <button class="btn" style="margin-top:8px" data-a="kpAdd">＋ Plan einfügen (Bild / Foto)</button></div>`;
+   ${arr.map((p,i)=>`<div class="item kzeile" data-a="kpOpen" data-i="${i}"><span style="width:64px;flex:none">${fotoCache[p.id]?`<img src="${fotoCache[p.id]}" style="width:64px;height:46px;object-fit:cover;border:1px solid #ccc;display:block">`:'🗺'}</span><div class="grow"><b>${esc(p.titel)}</b><br><span class="small muted">${p.quelle?'📁 aus Kundenakte · ':''}${(p.marker||[]).length} Zeichen/Markierungen</span></div><span class="pfeil">›</span></div>`).join('')||'<p class="muted">Noch keine Pläne. Pläne aus dem Kundenordner kommen automatisch über „Kundendaten fürs Tablet“ (Laptop-Desktop) und dann „📂 Laden“ → Kundendaten_WEINAND.json. Oder hier direkt einfügen:</p>'}
+   ${planKnoepfe()}</div>`;
 }
 async function kpNachRender(){
   if(kpLadeLauf) return; const arr=(view==='kunde'||view==='kplan')?kplaene(selKunde):[]; if(!arr.length) return;
@@ -2003,12 +2140,23 @@ document.addEventListener('click', async e=>{
     case 'oNeuArt': neuesObjekt(selArt); break;
     case 'kEdit': kundeBearbeiten(selKunde); break;
     case 'kNeuKunde': neuerKunde(); break;
-    case 'kEditAbbr': { const neu=kEdit&&kEdit.neu&&!alleKunden().some(x=>kKey(x.name)===kKey(kEditAlt)); kEdit=null; view=neu?'start':'kunde'; render(); break; }
+    case 'kEditAbbr': { const neu=kEdit&&kEdit.neu&&!alleKunden().some(x=>kKey(x.name)===kKey(kEditAlt)); kEdit=null; view=neu?'kunden':'kunde'; render(); break; }
     case 'kApAdd': kEdit.ansprechpartner.push({name:'',funktion:'',mail:'',tel:''}); render(true); break;
     case 'kApDel': kEdit.ansprechpartner.splice(+b.dataset.i,1); render(true); break;
     case 'kObjAdd': { const v=($('#kObjNeu').value||'').trim(); if(v){ kEdit.objekt.push([v,'']); render(true); } break; }
     case 'kSave': await kundeSpeichern(); break;
     case 'kpAdd': $('#kplanIn').click(); break;
+    case 'planFoto': $('#planCam').click(); break;
+    case 'kSchnell': kundeSchnell($('#such')&&$('#such').value); break;
+    case 'kSchnellOk': await kundeSchnellSpeichern(b.dataset.beg==='1'); break;
+    case 'aufgaben': view='aufgaben'; render(); window.scrollTo(0,0); break;
+    case 'objAlle': view='objAlle'; render(); window.scrollTo(0,0); break;
+    case 'objF': objFilter=b.dataset.v; render(true); break;
+    case 'oOpenG': { const o=objekte.find(x=>x.id===b.dataset.id); if(o){ selKunde=o.kunde; selArt=o.art; openObj(o.id); } break; }
+    case 'aufAdd': { const t=$('#aufText'); aufKunde=$('#aufKd').value; if(aufgabeNeu(t.value, $('#aufDat').value, aufKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else { alert('Bitte die Aufgabe eintragen.'); t.focus(); } break; }
+    case 'kAufAdd': { const t=$('#kAufText'); if(aufgabeNeu(t.value, $('#kAufDat').value, selKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else t.focus(); break; }
+    case 'aufDel': { if(!confirm('Aufgabe löschen?')) break; setAufgaben(aufRoh().filter(a=>a.id!==b.dataset.id).concat([{id:b.dataset.id, geloescht:true, geaendert:nowIso()}])); render(true); break; }
+    case 'kSchnellMehr': schnellZuNormal(); view='kundeEdit'; render(); window.scrollTo(0,0); break;
     case 'kpOpen': kpIdx=+b.dataset.i; kpSel=''; view='kplan'; render(); window.scrollTo(0,0); break;
     case 'kpPick': kpSel = kpSel===b.dataset.v ? '' : b.dataset.v; render(true); break;
     case 'kpTap': {
@@ -2154,8 +2302,14 @@ document.addEventListener('click', async e=>{
         await dbDel('begehungen',cur.id); cur=null; list=(await dbAll('begehungen')).map(migrate); view='list'; render(); } break;
   }
 });
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Enter') return; const id=e.target&&e.target.id;
+  if(id==='aufText'){ e.preventDefault(); document.querySelector('[data-a="aufAdd"]').click(); }
+  else if(id==='kAufText'){ e.preventDefault(); document.querySelector('[data-a="kAufAdd"]').click(); }
+});
 document.addEventListener('change', async e=>{
   const t = e.target;
+  if(t.dataset && t.dataset.auf){ const a=aufRoh(); const x=a.find(z=>z.id===t.dataset.auf); if(x){ x.erledigt=t.checked; x.geaendert=nowIso(); setAufgaben(a); if(t.checked) toast('Erledigt ✓'); setTimeout(()=>render(true), t.checked?400:0); } return; }
   if(t.dataset.a==='erg'){ markChange(); cur.ergebnis=t.value; logIt('Gesamtergebnis: '+t.value); await flushSave(); render(true); }
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
@@ -2176,7 +2330,11 @@ document.addEventListener('input', e=>{
   if(view==='kundeEdit' && kEdit){ kEditInput(t); return; }
   if(view==='kplan' && t.dataset.kpt){ const arr=kplaene(selKunde); if(arr[kpIdx]){ arr[kpIdx].titel=t.value; setKplaene(selKunde, arr); } return; }
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
-  if(t.id==='such'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lstItem').forEach(el=>{ el.style.display = !q || el.dataset.such.includes(q) ? '' : 'none'; }); return; }
+  if(view==='kundeSchnell' && kEdit){ kEditInput(t); return; }
+  if(t.id==='gsuch'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.gs').forEach(el=>{ const ok=!!q && el.dataset.such.includes(q); el.style.display=ok?'':'none'; if(ok) n++; });
+    $('#gsErg').style.display=q?'':'none'; $('#kacheln').style.display=q?'none':''; $('#gsLeer').style.display=q&&!n?'':'none'; return; }
+  if(t.id==='such'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.lstItem').forEach(el=>{ const ok=!q || el.dataset.such.includes(q); el.style.display = ok ? '' : 'none'; if(ok) n++; });
+    const nb=$('#suchNeu'); if(nb){ nb.style.display = q && !n ? '' : 'none'; nb.textContent='＋ „'+t.value.trim()+'“ als neuen Kunden anlegen'; } return; }
   if(!cur || locked()) return;
   if(t.dataset.l!=null && t.dataset.lf){ if(t.tagName!=='SELECT'){ cur.loescher[+t.dataset.l][t.dataset.lf]=t.value; scheduleSave(); } return; }
   if(t.dataset.p!=null && t.dataset.pf){ cur.plaene[+t.dataset.p][t.dataset.pf]=t.value; scheduleSave(); return; }
