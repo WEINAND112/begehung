@@ -188,7 +188,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.4';
+const APPVER = '3.5';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -1841,7 +1841,7 @@ async function importKundendaten(o, leise){
           ob.standort=[l.geschoss,l.standort].filter(Boolean).join(' · ');
           ob.daten=Object.assign({}, ob.daten, {mittel:[l.mittel,l.inhalt].filter(Boolean).join(' '), le:[ratingApp(l), l.le?l.le+' LE':'', l.bk?'Brandklassen '+l.bk:''].filter(Boolean).join(' · '), hersteller:l.hersteller||''});
           const ym=ymApp(l.letzte); if(ym && (!ob.letzte || ym+'-01'>ob.letzte)) ob.letzte=ym+'-01';
-          ob.bem=l.bem||''; ob.akte={geschoss:l.geschoss||'', standort:l.standort||'', mittel:l.mittel||'', inhalt:l.inhalt||'', bk:l.bk||'', le:l.le||'', hersteller:l.hersteller||'', letzte:l.letzte||'', bem:l.bem||'', quelle:a.loescherQuelle||'', stand:a.loescherStand||''};
+          ob.bem=l.bem||''; ob.akte={geschoss:l.geschoss||'', standort:l.standort||'', mittel:l.mittel||'', inhalt:l.inhalt||'', bk:l.bk||'', le:l.le||'', hersteller:l.hersteller||'', letzte:l.letzte||'', naechste:l.naechste||'', bem:l.bem||'', quelle:a.loescherQuelle||'', stand:a.loescherStand||''};
           await saveObj(ob);
         }
         objekte.filter(x=>kKey(x.kunde)===kKey(name)&&x.art==='loescher'&&!nrs.includes(x.nr)).forEach(x=>weg.push(name+': '+x.nr));
@@ -2405,7 +2405,9 @@ const ARTEN = {
 };
 const kKey = s=>String(s||'').trim().toLowerCase();
 function addMonthsD(iso,n){ if(!iso) return ''; const d=new Date(iso+'T12:00:00'); const day=d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+(+n||0)); const last=new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); d.setDate(Math.min(day,last)); return isoDate(d); }
-const oNext = o=>o.letzte ? addMonthsD(o.letzte, o.iv) : '';
+/* nächste Prüfung: aus letzter Prüfung + Intervall; sonst „Nächste Prüfung“ aus der Liste der Kundenakte (z. B. neue Löscher, die mit den anderen geprüft werden) */
+const akteDatum = s=>{ const m=String(s||'').match(/^(\d{1,2})\/(\d{4})$/); if(m) return m[2]+'-'+m[1].padStart(2,'0')+'-01'; const d=String(s||'').match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); return d?d[3]+'-'+d[2].padStart(2,'0')+'-'+d[1].padStart(2,'0'):(/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:''); };
+const oNext = o=>o.letzte ? addMonthsD(o.letzte, o.iv) : (o.akte ? akteDatum(o.akte.naechste) : '');
 function oStatus(o){ const n=oNext(o); if(!n) return 'neu'; if(n<today()) return 'rot'; if(n<=addDays(today(),30)) return 'gelb'; return 'gruen'; }
 const ST_COL = {rot:'#C1272D', gelb:'#e0a800', gruen:'#1d7a34', neu:'#888'};
 const ST_TXT = {rot:'überfällig', gelb:'bald fällig', gruen:'in Ordnung', neu:'noch nie geprüft'};
