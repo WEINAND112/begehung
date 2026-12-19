@@ -81,7 +81,8 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .kachel > b{font-size:20px;margin-top:4px}
 .kachel .ksub{font-size:14px;color:#666}
 .kachel .ksub.kwarn b{color:#C1272D}
-@media (min-width:900px){ .kacheln{grid-template-columns:repeat(4,1fr)} }
+.kachel.kBreit{grid-column:1/-1}
+@media (min-width:900px){ .kacheln{grid-template-columns:repeat(5,1fr)} .kachel.kBreit{grid-column:auto} }
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .chip{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
 .chip.on{background:#C1272D;border-color:#C1272D;color:#fff;font-weight:700}
@@ -180,7 +181,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden>
 <script>
 "use strict";
-const APPVER = '2.9';
+const APPVER = '3.0';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -441,6 +442,10 @@ function render(keepScroll){
   else if(view==='aufgaben') app.innerHTML = vAufgaben();
   else if(view==='abr' && abrEdit) app.innerHTML = vAbr();
   else if(view==='objAlle') app.innerHTML = vObjAlle();
+  else if(view==='lager') app.innerHTML = vLager();
+  else if(view==='lgArt' && lgEdit) app.innerHTML = vLgArt();
+  else if(view==='lgBestellen' && lgBestell) app.innerHTML = vLgBestellen();
+  else if(view==='lgEntn' && lgEntn) app.innerHTML = vLgEntn();
   else if(view==='kplan') app.innerHTML = vKPlan();
   else if(view==='kunden') app.innerHTML = vKunden();
   else if(view==='offen') app.innerHTML = vOffenSeite();
@@ -495,6 +500,7 @@ function vStart(){
     ${kachel('kunden','👥','Kunden', `${ks.length} Kunden`)}
     ${kachel('objAlle','🧯','Prüfobjekte', objekte.length?`${objekte.length} gesamt${oRot?' · <b>'+oRot+' überfällig</b>':''}${oGelb?' · '+oGelb+' bald':''}`:'noch keine', oRot)}
     ${kachel('liste','📋','Begehungen', `${list.length} gesamt${entw?' · '+entw+' in Arbeit':''}`)}
+    ${(()=>{ const L=lager(), nb=lgNachbestellen().length, be=L.filter(a=>a.bestellt).length; return kachel('lager','📦','Material & Lager', `${L.length} Artikel${nb?' · <b>'+nb+' nachbestellen</b>':''}${be?' · '+be+' bestellt':''}`, nb).replace('class="kachel"','class="kachel kBreit"'); })()}
    </div>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button></div>
    ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
@@ -524,6 +530,7 @@ function autoAufgaben(){
   const b=buha();
   if(b){ (b.rechnungen||[]).filter(reUeber).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:true, a:'kunde', n:k?k.name:x.kunde, txt:`Rechnung ${x.nr} (${x.kunde}, ${eur(x.betrag)}) seit ${fmtD(x.faellig)} fällig – Zahlung prüfen / mahnen`}); });
     (b.angebote||[]).filter(agNachfassen).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:false, a:'kunde', n:k?k.name:x.kunde, txt:`Angebot ${x.nr} (${x.kunde}, ${eur(x.betrag)}) – Gültigkeit abgelaufen ${fmtD(x.gueltig)}, nachfassen`}); }); }
+  { const nb=lgNachbestellen().length; if(nb) r.push({rot:false, a:'lager', txt:`Material: ${nb} Artikel nachbestellen`}); }
   if(abrUngesendet().length) r.push({rot:false, a:'buhaSenden', txt:`${abrUngesendet().length} Leistungen/Fahrten an die Buchhaltung senden`});
   return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
 }
@@ -878,7 +885,7 @@ function vAbschluss(){
   </div>
   <div class="card"><h2>💶 Abrechnung</h2>
    ${(()=>{ const E=abrechnung().filter(a=>a.bezug===cur.id); return E.length?E.map(a=>abrZeile(a)).join(''):'<p class="muted">Für diese Begehung ist noch nichts erfasst.</p>'; })()}
-   <div class="btns" style="margin-top:8px"><button class="btn main" style="flex:1" data-a="abrBeg" data-t="leistung">＋ Leistung erfassen</button><button class="btn main" style="flex:1" data-a="abrBeg" data-t="fahrt">🚗 Fahrt erfassen</button></div>
+   <div class="btns" style="margin-top:8px"><button class="btn main" style="flex:1" data-a="abrBeg" data-t="leistung">＋ Leistung erfassen</button><button class="btn main" style="flex:1" data-a="abrBeg" data-t="fahrt">🚗 Fahrt erfassen</button><button class="btn main" style="flex:1" data-a="lgEntnK" data-n="${esc(cur.kunde||'')}">📦 Material</button></div>
    <p class="small muted" style="margin:6px 2px 0">Geht auch nach dem Abschließen. Übertragung in die Buchhaltung über „📤 an Buchhaltung senden“ (Startseite oder Kundenseite).</p>
    <button class="btn big" data-a="copyNB">↻ Nachbegehung anlegen (offene Mängel übernehmen)</button>
    <button class="btn big warn" data-a="delB">🗑 Begehung löschen</button>
@@ -1248,7 +1255,7 @@ async function exportAll(){
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh()});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh()});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1263,6 +1270,9 @@ async function importMulti(o){
     localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
   let aufN=0; if(Array.isArray(o.aufgaben)){ const a=aufRoh(); o.aufgaben.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAufgaben(a); }
   if(Array.isArray(o.abrechnung)){ const a=abrRoh(); o.abrechnung.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAbr(a); }
+  if(Array.isArray(o.lager)){ const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
+  if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
+  if(o.lieferanten && typeof o.lieferanten==='object') setLief(Object.assign({}, o.lieferanten, liefRoh()));
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
   if(!arr.length){ const kN=Array.isArray(o.kundenEigen)?o.kundenEigen.length:0; const t=[objN?objN+' Prüfobjekte':'', kN?kN+' geänderte Kunden':'', kpN?'Pläne von '+kpN+' Kunden':'', aufN?aufN+' Aufgaben':''].filter(Boolean); if(t.length){ render(); alert(t.join(', ')+' geladen.'); return; } throw new Error('Keine Begehungen in der Datei.'); }
   if(!confirm(arr.length+' Begehungen in der Sicherung.\n\nLaden? Begehungen, die auf diesem Gerät neuer oder schon abgeschlossen sind, werden NICHT überschrieben.')) return;
@@ -1865,7 +1875,7 @@ function vKundeAbrechnung(name){
   const R=rechnungenVon(kdnr), G=angeboteVon(kdnr);
   const offen=A.filter(a=>!a.uebernommen), fertig=A.filter(a=>a.uebernommen);
   return `<div class="card" id="kAbr"><h2 style="margin-top:0">💶 Abrechnung & Buchhaltung</h2>
-   <div class="btns"><button class="btn main" style="flex:1" data-a="abrNeu" data-t="leistung" data-n="${esc(name)}">＋ Leistung</button><button class="btn main" style="flex:1" data-a="abrNeu" data-t="fahrt" data-n="${esc(name)}">🚗 Fahrt</button></div>
+   <div class="btns"><button class="btn main" style="flex:1" data-a="abrNeu" data-t="leistung" data-n="${esc(name)}">＋ Leistung</button><button class="btn main" style="flex:1" data-a="abrNeu" data-t="fahrt" data-n="${esc(name)}">🚗 Fahrt</button><button class="btn main" style="flex:1" data-a="lgEntnK" data-n="${esc(name)}">📦 Material</button></div>
    ${offen.length?`<h3 style="margin:12px 0 4px">Erfasst, noch nicht in der Buchhaltung (${offen.length})</h3>${offen.map(a=>abrZeile(a)).join('')}${abrUngesendet().length?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden (${abrUngesendet().length})</button>`:''}`:''}
    <h3 style="margin:14px 0 4px">Rechnungen</h3>
    ${R.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(fmtD(r.datum))} · <b>${eur(r.betrag)}</b><br><span class="small" style="color:${reUeber(r)?'#C1272D;font-weight:700':reOffen(r)?'#e07000':'#1d7a34'}">${esc(r.status||'')}${reOffen(r)&&r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}${reUeber(r)?' – überfällig':''}${r.bezahlt?' · bezahlt '+esc(fmtD(r.bezahlt)):''}</span></div></div>`).join('')||`<p class="muted">${b?'Keine Rechnungen.':'Noch keine Daten aus der Buchhaltung.'}</p>`}
@@ -1936,6 +1946,186 @@ function buhaSenden(){
   download(name, JSON.stringify({app:'weinand-buchhaltung', appver:APPVER, erstellt:nowIso(), eintraege:E, kunden:kd}, null, 1));
   const jetzt=nowIso(), arr=abrRoh(); arr.forEach(a=>{ if(E.some(e=>e.id===a.id) && !a.gesendet) a.gesendet=jetzt; }); setAbr(arr); render(true);
   alert(E.length+' Einträge in „'+name+'“ gespeichert.\n\nDatei nach OneDrive → Begehung_Tablet legen (am Laptop landet sie automatisch in „Downloads“).\nDann am Laptop auf dem Desktop „Buchhaltung aus App übernehmen“ starten.');
+}
+
+/* ================= Material & Lager: Bestand, Preise, Artikelnummern, Bestellen =================
+   wb_lager = Artikel (Bestand steht im Artikel), wb_lagerbew = Bewegungen (Zugang/Abgang/Inventur), wb_lieferanten = Mail/Shop je Lieferant.
+   Bestellen bereitet nur vor (Liste kopieren / E-Mail-Entwurf / Shop-Link) – abschicken macht Guido selbst. */
+const LAGER_START = [
+ // kat, artnr, name, lieferant, lnr (Lieferanten-Nr./ASIN), ek, vk, lvnr, einheit, melde, bestellMenge, notiz
+ ['Rettungszeichen','RZ-GER','Rettungszeichen Notausgang „geradeaus“ 297×148, PVC, langnachleuchtend Kl. C (Dreifke)','Amazon','B07QBP92LJ',7.99,9.39,'KZ-RZ','Stück',2,5,''],
+ ['Rettungszeichen','RZ-PL','Rettungszeichen Notausgang mit Pfeil links 297×148, Kl. C (Dreifke)','Amazon','B0G1YZNLLX',7.76,9.39,'KZ-RZ','Stück',2,3,'3er-Pack 23,27 €'],
+ ['Rettungszeichen','RZ-PR','Rettungszeichen Notausgang mit Pfeil rechts 297×148, Kl. C (Dreifke)','Amazon','B0G1Z395FV',7.76,9.39,'KZ-RZ','Stück',2,3,'3er-Pack 23,27 €'],
+ ['Rettungszeichen','RZ-E001-15','Notausgang links E001 15×15, nachleuchtend, Schaumklebeband (notlok)','Amazon','B09DG5L633',5.94,9.39,'KZ-RZ','Stück',2,5,''],
+ ['Rettungszeichen','RZ-E002-15','Notausgang rechts E002 15×15, nachleuchtend, Schaumklebeband (notlok)','Amazon','B09DG76WLC',5.49,9.39,'KZ-RZ','Stück',2,5,''],
+ ['Rettungszeichen','RZ-DECKE','Deckenschild Notausgang beidseitig 30×15, nachleuchtend, inkl. Ketten (notlok)','Amazon','B09DG5GVD9',21.24,18.78,'','Stück',1,2,'beidseitig = 2 × 9,39 € an den Kunden'],
+ ['Rettungszeichen','RZ-HAENGE','Hängeschild Notausgang doppelseitig 38×20, 10 mm PVC, nachleuchtend, inkl. Ketten + Dübel (notlok)','Amazon','B09XGVN91G',34.99,38.99,'','Stück',1,2,''],
+ ['Rettungszeichen','RZ-E007','Sammelstelle E007 400×400 Alu, langnachleuchtend (Betriebsausstattung24)','Amazon','',15.70,54.89,'KZ-E007','Stück',0,1,'Pfosten separat'],
+ ['Brandschutzzeichen','BZ-F001','Feuerlöscher F001 148×148, PVC, Kl. C (Dreifke)','Amazon','',4.25,8.29,'KZ-F001','Stück',4,8,'5er-Pack 18,99 € / einzeln 4,99 €'],
+ ['Erste Hilfe','EH-E003','Erste Hilfe E003 148×148, PVC, Kl. C (Dreifke)','Amazon','',4.95,8.29,'KZ-E003','Stück',1,2,''],
+ ['Erste Hilfe','EH-E010','Defibrillator (AED) E010 150×150 Folie, Kl. C (Betriebsausstattung24)','Amazon','',8.39,8.29,'KZ-E010','Stück',1,2,''],
+ ['Hinweisschilder','HS-AUFZ','Aufkleber „Aufzug im Brandfall nicht benutzen“ 21×7 (KRISLA)','Amazon','',2.99,3.29,'KZ-AUFZ','Stück',2,4,''],
+ ['Hinweisschilder','HS-BST','Aufkleber „Brandschutztür“ 7,2×21, 10er-Set (STROBO)','Amazon','',9.90,10.99,'KZ-BST','Set',1,1,''],
+ ['Hinweisschilder','HS-NA','Aufkleber „Notausgang freihalten“ A4, 5er-Set (STROBO)','Amazon','',8.40,9.29,'KZ-NA','Set',1,1,''],
+ ['Feuerlöscher-Zubehör','FL-HALT-U','Feuerlöscher-Wandhalterung universal (Markert-Brandschutz)','Amazon','',4.19,'','','Stück',2,4,'4 Stück für 16,76 €'],
+ ['Feuerlöscher-Zubehör','FL-HALT-PB','Feuerlöscher-Wandhalterung (Peacoblue)','Amazon','',8.00,'','','Stück',2,4,'4er-Pack 31,99 €'],
+ ['Feuerlöscher','FL-SD6E','Gloria SD 6 E – 6 l Schaumlöscher fluorfrei inkl. Wandhalter (Markert-Brandschutz)','Amazon','',78.99,'','','Stück',0,1,''],
+ ['Feuerlöscher','FL-KS2ST','Gloria KS 2 ST – 2 kg CO₂-Löscher (Markert-Brandschutz)','Amazon','',73.99,'','','Stück',0,1,''],
+ ['Rahmen & Pläne','KZ-RAHMEN','Klapprahmen A3 Alu 25 mm (Albyco)','Amazon','',9.66,8.89,'KZ-RAHMEN','Stück',1,2,''],
+ ['Rahmen & Pläne','FRP-DRUCK','Flucht- und Rettungsplan A3 auf Folie HI 150 Kl. C (SafetyPrint)','safetyshop24.de','91.2126',40.10,'','','Stück',0,0,'nur auf Bestellung drucken – ab 5 Stück günstiger'],
+ ['Montagematerial','MM-PSL','tesa Powerstrips LARGE 3er-Pack','Amazon','',8.99,'','','Packung',1,2,''],
+ ['Montagematerial','MM-PST','tesa Powerstrips Tapete & Putz 3×6 Stück','Amazon','',9.34,'','','Packung',1,1,''],
+ ['Montagematerial','MM-CLIP','Deckenclips Rasterdecke, 100 Stück (MLZ)','Amazon','',11.80,'','','Packung',0,1,''],
+ ['Montagematerial','MM-ISO','Isopropanol 99,9 % 500 ml (Reinigung Klebeuntergrund)','Amazon','',6.40,'','','Flasche',0,1,'']
+];
+function lagerRoh(){ const s=localStorage.getItem('wb_lager'); if(s===null){ const t=nowIso(); const a=LAGER_START.map(z=>({id:uid(), kat:z[0], artnr:z[1], name:z[2], lieferant:z[3], lnr:z[4], ek:z[5]===''?'':String(z[5]).replace('.',','), vk:z[6]===''?'':String(z[6]).replace('.',','), lvnr:z[7], einheit:z[8], bestand:null, melde:z[9], bestellMenge:z[10], notiz:z[11], geaendert:t})); setLager(a); return a; } try{ return JSON.parse(s)||[]; }catch(e){ return []; } }
+const lager = ()=>lagerRoh().filter(a=>!a.geloescht);
+function setLager(a){ localStorage.setItem('wb_lager', JSON.stringify(a)); }
+function lgBewRoh(){ try{ return JSON.parse(localStorage.getItem('wb_lagerbew')||'[]'); }catch(e){ return []; } }
+function lgBewNeu(b){ const a=lgBewRoh(); a.push(Object.assign({id:uid(), datum:today(), geaendert:nowIso()}, b)); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
+function liefRoh(){ try{ return JSON.parse(localStorage.getItem('wb_lieferanten')||'{}'); }catch(e){ return {}; } }
+function setLief(o){ localStorage.setItem('wb_lieferanten', JSON.stringify(o)); }
+const lgGezaehlt = a=>a.bestand!==null && a.bestand!==undefined && a.bestand!=='';
+const lgNiedrig = a=>lgGezaehlt(a) && zahl(a.melde)>0 && zahl(a.bestand)<=zahl(a.melde) && !a.bestellt;
+const lgNachbestellen = ()=>lager().filter(a=>lgNiedrig(a) || (a.merken && !a.bestellt));
+function lgArtAendern(id, fn){ const arr=lagerRoh(); const a=arr.find(x=>x.id===id); if(!a) return null; fn(a); a.geaendert=nowIso(); setLager(arr); return a; }
+function lgShopLink(a){ if(a.link) return a.link; if(/amazon/i.test(a.lieferant||'')) return a.lnr?'https://www.amazon.de/dp/'+encodeURIComponent(a.lnr):'https://www.amazon.de/s?k='+encodeURIComponent(a.name.replace(/\(.*?\)/g,'')); const l=liefRoh()[a.lieferant]; return l&&l.shop?l.shop:''; }
+let lgFilter='', lgEdit=null, lgZurueck='lager';
+function vLager(){
+  const L=lager(), nb=lgNachbestellen(), ng=L.filter(a=>!lgGezaehlt(a)), best=L.filter(a=>a.bestellt);
+  const kats=[...new Set(L.map(a=>a.kat||'Sonstiges'))];
+  const wert=L.reduce((s,a)=>s+(lgGezaehlt(a)?zahl(a.bestand)*zahl(a.ek):0),0);
+  let F=L; if(lgFilter==='_nb') F=nb; else if(lgFilter==='_ng') F=ng; else if(lgFilter==='_best') F=best; else if(lgFilter) F=L.filter(a=>(a.kat||'Sonstiges')===lgFilter);
+  const gr={}; F.forEach(a=>{ (gr[a.kat||'Sonstiges']=gr[a.kat||'Sonstiges']||[]).push(a); });
+  const zeile=a=>{ const n=lgNiedrig(a), g=lgGezaehlt(a), vkEk=a.vk!==''&&a.ek!==''&&zahl(a.vk)<zahl(a.ek);
+    return `<div class="item lgItem" data-such="${esc((a.name+' '+a.artnr+' '+(a.lnr||'')+' '+(a.lieferant||'')+' '+(a.kat||'')).toLowerCase())}">
+     <div class="grow" style="cursor:pointer" data-a="lgOpen" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lieferant?' · '+esc(a.lieferant):''}${a.lnr?' '+esc(a.lnr):''} · EK ${a.ek!==''?eur(a.ek):'–'} · VK ${a.vk!==''?eur(a.vk):'–'}${vkEk?' <b style="color:#C1272D">VK unter EK!</b>':''}</span>
+     ${a.bestellt?`<br><span class="small" style="color:#e07000;font-weight:700">bestellt: ${esc(zahlTxt(a.bestellt.menge))} am ${esc(fmtD(a.bestellt.datum))}</span>`:''}${n?'<br><span class="small" style="color:#C1272D;font-weight:700">nachbestellen</span>':''}${a.merken&&!a.bestellt?'<br><span class="small" style="color:#C1272D">auf der Bestellliste</span>':''}</div>
+     <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+      ${a.bestellt?`<button class="btn" style="min-height:44px;padding:4px 10px;border-color:#1d7a34;color:#1d7a34" data-a="lgEingang" data-id="${a.id}" title="Ware ist da">📥</button>`:''}
+      <button class="btn" style="min-height:44px;min-width:44px;padding:0" data-a="lgMinus" data-id="${a.id}">−</button>
+      <b style="min-width:42px;text-align:center;font-size:20px;color:${n?'#C1272D':g?'#222':'#999'}" data-a="lgZaehl" data-id="${a.id}">${g?esc(zahlTxt(a.bestand)):'?'}</b>
+      <button class="btn" style="min-height:44px;min-width:44px;padding:0" data-a="lgPlus" data-id="${a.id}">＋</button></div></div>`; };
+  return bereichKopf('Material & Lager','📦', `<button data-a="lgNeu">＋ Artikel</button>`)+`<main>
+   ${ng.length?`<div class="card" style="border-left:5px solid #e07000"><b>${ng.length} Artikel noch nicht gezählt.</b> Auf das <b>?</b> tippen und den Bestand eintragen – dann meldet die App, wenn etwas nachbestellt werden muss.</div>`:''}
+   <div class="btns"><button class="btn main" style="flex:1" data-a="lgBestellen">🛒 Bestellen${nb.length?' ('+nb.length+')':''}</button><button class="btn" style="flex:1" data-a="lgCsv">📄 Liste für Excel</button></div>
+   <input type="text" id="lsuch" placeholder="🔍 Artikel suchen (Name, Art.-Nr., Lieferant …)" style="margin:12px 0" autocomplete="off">
+   <div class="chips"><button class="chip${!lgFilter?' on':''}" data-a="lgF" data-v="">Alle (${L.length})</button>${nb.length?`<button class="chip${lgFilter==='_nb'?' on':''}" data-a="lgF" data-v="_nb">⚠ nachbestellen (${nb.length})</button>`:''}${best.length?`<button class="chip${lgFilter==='_best'?' on':''}" data-a="lgF" data-v="_best">bestellt (${best.length})</button>`:''}${ng.length?`<button class="chip${lgFilter==='_ng'?' on':''}" data-a="lgF" data-v="_ng">nicht gezählt (${ng.length})</button>`:''}${kats.map(k=>`<button class="chip${lgFilter===k?' on':''}" data-a="lgF" data-v="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+   ${Object.entries(gr).map(([k,arr])=>`<div class="card" style="padding:6px 12px"><h3 style="margin:8px 0 2px">${esc(k)}</h3>${arr.map(zeile).join('')}</div>`).join('')||'<p class="muted">Keine Artikel.</p>'}
+   <p class="muted" style="margin:10px 4px">Lagerwert (Einkauf): <b>${eur(wert)}</b> · ${L.length} Artikel. − / ＋ ändert den Bestand um 1. Material für einen Kunden: auf der Kundenseite „📦 Material“ – dann wird es gleich abgerechnet.</p>
+  </main>`;
+}
+function lgNeuArtikel(){ lgEdit={id:uid(), neu:true, kat:lgFilter&&!lgFilter.startsWith('_')?lgFilter:'', artnr:'', name:'', lieferant:'Amazon', lnr:'', link:'', ek:'', vk:'', lvnr:'', einheit:'Stück', bestand:'', melde:'1', bestellMenge:'1', notiz:''}; view='lgArt'; render(); }
+function lgOeffnen(id){ const a=lager().find(x=>x.id===id); if(!a) return; lgEdit=JSON.parse(JSON.stringify(a)); if(lgEdit.bestand===null) lgEdit.bestand=''; view='lgArt'; render(); window.scrollTo(0,0); }
+function vLgArt(){
+  const a=lgEdit, L=lager(), lv=((buha()||{}).lv||[]);
+  const inp=(f,ph,extra)=>`<input type="text" data-lg="${f}" value="${esc(a[f]==null?'':a[f])}" placeholder="${esc(ph||'')}" ${extra||''}>`;
+  const dl=(id,arr)=>`<datalist id="${id}">${[...new Set(arr.filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+  const bew=lgBewRoh().filter(b=>b.artId===a.id).sort((x,y)=>(y.geaendert||'').localeCompare(x.geaendert||'')).slice(0,15);
+  const link=lgShopLink(a);
+  return `<div class="bar"><button data-a="lgAbbr">← Zurück</button><h1>📦 ${a.neu?'Neuer Artikel':esc(a.artnr||'Artikel')}</h1></div><main><div class="card">
+   <label class="f"><span>Bezeichnung *</span>${inp('name','z. B. Feuerlöscher-Wandhalterung')}</label>
+   <div class="row2"><label class="f"><span>Eigene Art.-Nr.</span>${inp('artnr','z. B. FL-HALT')}</label><label class="f"><span>Bereich</span>${inp('kat','z. B. Rettungszeichen','list="dlKat"')}</label></div>
+   <div class="row2"><label class="f"><span>Lieferant</span>${inp('lieferant','z. B. Amazon','list="dlLief"')}</label><label class="f"><span>Art.-Nr. beim Lieferanten (bei Amazon: ASIN)</span>${inp('lnr','z. B. B07QBP92LJ')}</label></div>
+   <label class="f"><span>Link zum Artikel (optional)</span>${inp('link','https://…','inputmode="url"')}</label>
+   <div class="row2"><label class="f"><span>Einkaufspreis € je Einheit</span>${inp('ek','','inputmode="decimal"')}</label><label class="f"><span>Verkaufspreis € an Kunden</span>${inp('vk','','inputmode="decimal"')}</label></div>
+   <label class="f"><span>Abrechnen als (Leistungsverzeichnis)</span><select data-lg="lvnr"><option value="">– freie Position (Bezeichnung + Verkaufspreis) –</option>${lv.map(l=>`<option value="${esc(l.nr)}" ${a.lvnr===l.nr?'selected':''}>${esc(l.nr)} – ${esc(l.name)} (${eur(l.preis)})</option>`).join('')}</select></label>
+   <div class="row2"><label class="f"><span>Einheit</span>${inp('einheit','Stück')}</label><label class="f"><span>Bestand jetzt</span>${inp('bestand','noch nicht gezählt','inputmode="decimal" style="font-size:19px"')}</label></div>
+   <div class="row2"><label class="f"><span>Meldebestand (ab hier nachbestellen)</span>${inp('melde','z. B. 2','inputmode="decimal"')}</label><label class="f"><span>Übliche Bestellmenge</span>${inp('bestellMenge','z. B. 5','inputmode="decimal"')}</label></div>
+   <label class="f"><span>Notiz (Packungsgröße, Hinweise)</span>${inp('notiz')}</label>
+   ${dl('dlKat',L.map(x=>x.kat))}${dl('dlLief',L.map(x=>x.lieferant))}
+   ${a.vk!==''&&a.ek!==''&&zahl(a.vk)<zahl(a.ek)?'<p style="color:#C1272D;font-weight:700;margin:6px 0 0">Achtung: Verkaufspreis liegt unter dem Einkaufspreis.</p>':''}
+  </div>
+  <button class="btn main big" data-a="lgSave">💾 Speichern</button>
+  ${!a.neu?`<div class="btns"><button class="btn" style="flex:1" data-a="lgMerken">${a.merken?'✓ auf der Bestellliste – entfernen':'🛒 auf die Bestellliste'}</button>${link?`<a class="btn" style="flex:1;text-align:center;text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">🔗 Im Shop ansehen</a>`:''}</div>
+   <button class="btn" style="width:100%;margin-top:8px" data-a="lgEntnArt">📤 Für einen Kunden entnehmen</button>
+   ${bew.length?`<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Letzte Bewegungen</h3>${bew.map(b=>`<div class="item"><div class="grow">${b.menge>0?'＋':'−'}${esc(zahlTxt(Math.abs(b.menge)))} ${esc(a.einheit||'')} · ${esc(b.typ==='zugang'?'Zugang':b.typ==='inventur'?'Inventur (gezählt)':'Abgang')}${b.kunde?' · '+esc(b.kunde):''}<br><span class="small muted">${esc(fmtD(b.datum))}${b.notiz?' · '+esc(b.notiz):''}</span></div></div>`).join('')}</div>`:''}
+   <button class="btn" style="width:100%;margin-top:8px" data-a="lgDel">🗑 Artikel löschen</button>`:''}
+  </main>`;
+}
+function lgSpeichern(){
+  const a=lgEdit; if(!String(a.name||'').trim()){ alert('Bitte eine Bezeichnung eintragen.'); return; }
+  const arr=lagerRoh(), alt=arr.find(x=>x.id===a.id), neu=a.neu; delete a.neu;
+  a.bestand = String(a.bestand).trim()==='' ? null : zahl(a.bestand);
+  const altB = alt&&lgGezaehlt(alt) ? zahl(alt.bestand) : null;
+  if(a.bestand!==null && a.bestand!==altB) lgBewNeu({artId:a.id, menge:a.bestand-(altB||0), typ:'inventur', notiz:'Bestand auf '+zahlTxt(a.bestand)+' gesetzt'});
+  a.geaendert=nowIso(); setLager(arr.filter(x=>x.id!==a.id).concat([a]));
+  toast(neu?'Artikel angelegt ✓':'Gespeichert ✓'); lgEdit=null; view='lager'; render();
+}
+function lgBestandSetzen(id, neuB, typ, kunde, notiz){
+  let diff=0; const a=lgArtAendern(id, x=>{ const alt=lgGezaehlt(x)?zahl(x.bestand):0; diff=neuB-alt; x.bestand=neuB; });
+  if(a && diff) lgBewNeu({artId:id, menge:diff, typ, kunde:kunde||'', notiz:notiz||''}); return a;
+}
+/* Bestellen */
+let lgBestell=null;
+function lgBestellenStart(){ lgBestell={}; lgNachbestellen().forEach(a=>{ lgBestell[a.id]=zahl(a.bestellMenge)||Math.max(1, zahl(a.melde)*2-zahl(a.bestand)); }); view='lgBestellen'; render(); window.scrollTo(0,0); }
+function lgBestellText(lief, arr){
+  return `Guten Tag,\n\nhiermit bestelle ich:\n\n${arr.map(a=>`- ${zahlTxt(lgBestell[a.id])} × ${a.name}${a.lnr?' (Art.-Nr. '+a.lnr+')':''}`).join('\n')}\n\nBitte Lieferung und Rechnung an ${FIRMA}.\n\nMit freundlichen Grüßen\n${DURCH.split(',')[0]}\n${FIRMA}`;
+}
+function vLgBestellen(){
+  const L=lager(), sel=L.filter(a=>lgBestell[a.id]!=null), lf=liefRoh();
+  const gr={}; sel.forEach(a=>{ (gr[a.lieferant||'ohne Lieferant']=gr[a.lieferant||'ohne Lieferant']||[]).push(a); });
+  const rest=L.filter(a=>lgBestell[a.id]==null && !a.bestellt);
+  return `<div class="bar"><button data-a="lager">← Lager</button><h1>🛒 Bestellen</h1></div><main>
+   <p class="muted" style="margin:0 4px 10px">Vorgeschlagen: alles am Meldebestand und alles, was du auf die Bestellliste gesetzt hast. Mengen anpassen, dann je Lieferant bestellen. <b>Abschicken bzw. im Shop kaufen machst du selbst</b> – danach „✓ bestellt“ tippen, dann erscheint der Artikel als „bestellt“ und du buchst ihn beim Eintreffen mit 📥 ein.</p>
+   ${Object.entries(gr).map(([l,arr])=>{ const s=arr.reduce((x,a)=>x+zahl(lgBestell[a.id])*zahl(a.ek),0), info=lf[l]||{}, ama=/amazon/i.test(l);
+    return `<div class="card"><h2 style="margin-top:0">${esc(l)}</h2>
+     ${arr.map(a=>{ const link=lgShopLink(a); return `<div class="item"><div class="grow"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lnr?' · Lief.-Nr. '+esc(a.lnr):''} · Bestand ${lgGezaehlt(a)?esc(zahlTxt(a.bestand)):'?'} · EK ${a.ek!==''?eur(a.ek):'–'}</span>${link?`<br><a class="small" href="${esc(link)}" target="_blank" rel="noopener" style="color:#C1272D">🔗 im Shop öffnen</a>`:''}</div>
+       <input type="text" inputmode="decimal" data-lgb="${a.id}" value="${esc(zahlTxt(lgBestell[a.id]))}" style="width:70px;text-align:center;font-size:18px"><button class="btn" style="min-height:44px;padding:0 10px" data-a="lgBRaus" data-id="${a.id}" title="nicht bestellen">✕</button></div>`; }).join('')}
+     <p style="margin:8px 2px">Summe Einkauf ca.: <b data-lgsum="${esc(l)}">${eur(s)}</b></p>
+     ${ama?'':`<label class="f"><span>E-Mail des Lieferanten (wird gemerkt)</span><input type="email" data-lgmail="${esc(l)}" value="${esc(info.mail||'')}" placeholder="bestellung@…"></label>`}
+     <div class="btns">${ama?'':`<button class="btn main" style="flex:1" data-a="lgMail" data-l="${esc(l)}">✉ E-Mail vorbereiten</button>`}<button class="btn" style="flex:1" data-a="lgKopie" data-l="${esc(l)}">📋 Liste kopieren</button><button class="btn" style="flex:1;border-color:#1d7a34;color:#1d7a34" data-a="lgBestellt" data-l="${esc(l)}">✓ bestellt</button></div>
+     ${ama?'<p class="small muted" style="margin:6px 2px 0">Amazon: Artikel über „im Shop öffnen“ in den Warenkorb legen.</p>':''}</div>`; }).join('')||'<div class="card"><p class="muted" style="margin:0">Nichts vorgeschlagen – alle Bestände über dem Meldebestand.</p></div>'}
+   ${rest.length?`<div class="card"><h3 style="margin-top:0">Weiteren Artikel dazunehmen</h3><select id="lgDazu"><option value="">– Artikel wählen –</option>${rest.map(a=>`<option value="${a.id}">${esc(a.name)} (${esc(a.lieferant||'')})</option>`).join('')}</select></div>`:''}
+  </main>`;
+}
+function lgSumNeu(l){ const arr=lager().filter(a=>lgBestell[a.id]!=null && (a.lieferant||'ohne Lieferant')===l); const el=document.querySelector(`[data-lgsum="${CSS.escape(l)}"]`); if(el) el.textContent=eur(arr.reduce((x,a)=>x+zahl(lgBestell[a.id])*zahl(a.ek),0)); }
+const lgBestellArr = l=>lager().filter(a=>lgBestell[a.id]!=null && zahl(lgBestell[a.id])>0 && (a.lieferant||'ohne Lieferant')===l);
+async function lgKopieren(l){ const t=lgBestellText(l, lgBestellArr(l)); try{ await navigator.clipboard.writeText(t); toast('Bestellliste kopiert ✓ – in Mail oder Shop einfügen',3500); }catch(e){ prompt('Bestellliste (markieren und kopieren):', t); } }
+function lgMailen(l){ const arr=lgBestellArr(l); if(!arr.length){ alert('Keine Mengen eingetragen.'); return; } const m=(liefRoh()[l]||{}).mail||'';
+  location.href='mailto:'+encodeURIComponent(m)+'?subject='+encodeURIComponent('Bestellung '+FIRMA)+'&body='+encodeURIComponent(lgBestellText(l, arr));
+  toast('E-Mail-Entwurf geöffnet – prüfen und selbst absenden',4000); }
+function lgAlsBestellt(l){ const arr=lgBestellArr(l); if(!arr.length){ alert('Keine Mengen eingetragen.'); return; }
+  if(!confirm(arr.length+' Artikel bei „'+l+'“ als bestellt vermerken?\n\n(Nur in der App – bestellt hast du selbst.)')) return;
+  const L=lagerRoh(), t=nowIso(); arr.forEach(a=>{ const x=L.find(z=>z.id===a.id); x.bestellt={menge:zahl(lgBestell[a.id]), datum:today(), lieferant:l}; x.merken=false; x.geaendert=t; delete lgBestell[a.id]; }); setLager(L);
+  aufgabeNeu('Lieferung von '+l+' prüfen ('+arr.length+' Artikel) – bei Eintreffen im Lager mit 📥 einbuchen', '', '');
+  toast('Als bestellt vermerkt ✓',3000); render(true); }
+function lgEinbuchen(id){ const a=lager().find(x=>x.id===id); if(!a||!a.bestellt) return; const v=prompt('Wie viele '+(a.einheit||'Stück')+' sind angekommen?\n'+a.name, zahlTxt(a.bestellt.menge)); if(v===null) return; const n=zahl(v);
+  const alt=lgGezaehlt(a)?zahl(a.bestand):0; lgArtAendern(id, x=>{ x.bestand=alt+n; delete x.bestellt; }); if(n) lgBewNeu({artId:id, menge:n, typ:'zugang', notiz:'Wareneingang '+(a.bestellt.lieferant||a.lieferant||'')});
+  toast('Eingebucht ✓ – Bestand jetzt '+zahlTxt(alt+n)); render(true); }
+/* Material für Kunden entnehmen (+ gleich abrechnen) */
+let lgEntn=null;
+function lgEntnahmeStart(kunde, artId){ lgEntn={kunde:kunde||'', artId:artId||'', menge:'1', abrechnen:true, datum:today()}; lgZurueck=view; view='lgEntn'; render(); window.scrollTo(0,0); }
+function vLgEntn(){
+  const e=lgEntn, L=lager().sort((a,b)=>(a.kat||'').localeCompare(b.kat||'')||a.name.localeCompare(b.name)), a=L.find(x=>x.id===e.artId);
+  const lv=a&&a.lvnr?((buha()||{}).lv||[]).find(l=>l.nr===a.lvnr):null, preis=a?(a.vk!==''?zahl(a.vk):lv?zahl(lv.preis):0):0;
+  return `<div class="bar"><button data-a="lgEntnAbbr">← Zurück</button><h1>📦 Material entnehmen</h1></div><main><div class="card">
+   <label class="f"><span>Kunde *</span><select data-le="kunde"><option value="">– Kunde wählen –</option>${alleKunden().map(k=>`<option ${kKey(k.name)===kKey(e.kunde)?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>
+   <label class="f"><span>Artikel *</span><select data-le="artId"><option value="">– Artikel wählen –</option>${L.map(x=>`<option value="${x.id}" ${x.id===e.artId?'selected':''}>${esc(x.name)} – Bestand ${lgGezaehlt(x)?zahlTxt(x.bestand):'?'}</option>`).join('')}</select></label>
+   <div class="row2"><label class="f"><span>Menge *</span><input type="text" inputmode="decimal" data-le="menge" value="${esc(e.menge)}" style="font-size:19px"></label><label class="f"><span>Datum</span><input type="date" data-le="datum" value="${esc(e.datum)}"></label></div>
+   ${a?`<p class="muted" style="margin:4px 0">Bestand danach: <b>${lgGezaehlt(a)?esc(zahlTxt(zahl(a.bestand)-zahl(e.menge))):'nicht gezählt'}</b> ${esc(a.einheit||'')}</p>`:''}
+   <label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:17px"><input type="checkbox" data-le="abrechnen" ${e.abrechnen?'checked':''} style="width:26px;height:26px"> Gleich als Leistung erfassen (abrechnen)${a?` – ${a.lvnr?esc(a.lvnr)+', ':''}${eur(preis)} je ${esc(a.einheit||'Stück')} = <b>${eur(preis*zahl(e.menge))}</b>`:''}</label>
+   ${a&&e.abrechnen&&!preis?'<p style="color:#C1272D;margin:6px 0 0">Kein Verkaufspreis hinterlegt – Preis bitte danach in der Leistung eintragen.</p>':''}
+  </div><button class="btn main big" data-a="lgEntnSave">📤 Entnehmen</button></main>`;
+}
+async function lgEntnSpeichern(){
+  const e=lgEntn, a=lager().find(x=>x.id===e.artId), m=zahl(e.menge);
+  if(!e.kunde||!a){ alert('Bitte Kunde und Artikel wählen.'); return; } if(!(m>0)){ alert('Bitte die Menge eintragen.'); return; }
+  if(lgGezaehlt(a)) lgBestandSetzen(a.id, zahl(a.bestand)-m, 'abgang', e.kunde, 'Entnahme');
+  else lgBewNeu({artId:a.id, menge:-m, typ:'abgang', kunde:e.kunde, notiz:'Entnahme (Bestand nicht gezählt)'});
+  if(e.abrechnen){ const lv=a.lvnr?((buha()||{}).lv||[]).find(l=>l.nr===a.lvnr):null;
+    const x={id:uid(), typ:'leistung', kunde:e.kunde, kdnr:kdnrVon(e.kunde), datum:e.datum||today(), artnr:a.lvnr||'_frei', name:lv?lv.name:a.name, text:lv?(lv.text||lv.name):a.name, einheit:a.einheit||'Stück', menge:zahlTxt(m), preis:zahlTxt(a.vk!==''?a.vk:lv?lv.preis:0), notiz:'Material aus Lager: '+(a.artnr||a.name), erstellt:nowIso(), geaendert:nowIso()};
+    setAbr(abrRoh().concat([x])); }
+  const nachher=lager().find(x=>x.id===a.id);
+  toast('Entnommen ✓'+(e.abrechnen?' und als Leistung erfasst':'')+(nachher&&lgNiedrig(nachher)?' – Achtung: nachbestellen!':''),4000);
+  lgEntn=null; view=lgZurueck||'lager'; if(view==='lgArt') view='lager'; render();
+}
+function lgCsv(){
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const z=[['Bereich','Art.-Nr.','Bezeichnung','Lieferant','Lief.-Nr.','Einheit','Bestand','Meldebestand','Bestellmenge','EK €','VK €','LV-Nr.','bestellt','Notiz'].map(q).join(';')]
+    .concat(lager().map(a=>[a.kat,a.artnr,a.name,a.lieferant,a.lnr,a.einheit,lgGezaehlt(a)?zahlTxt(a.bestand):'',zahlTxt(a.melde),zahlTxt(a.bestellMenge),a.ek,a.vk,a.lvnr,a.bestellt?zahlTxt(a.bestellt.menge)+' am '+fmtD(a.bestellt.datum):'',a.notiz].map(q).join(';')));
+  const blob=new Blob(['\ufeff'+z.join('\r\n')],{type:'text/csv;charset=utf-8'}), l=document.createElement('a'); l.href=URL.createObjectURL(blob); l.download='Lagerliste_WEINAND_'+today()+'.csv'; document.body.appendChild(l); l.click(); setTimeout(()=>{URL.revokeObjectURL(l.href); l.remove();},1500);
+  toast('Lagerliste gespeichert (Downloads) – öffnet in Excel',3500);
 }
 
 /* ================= QR-Code (eigener Encoder, Byte-Modus, Fehlerkorrektur M) ================= */
@@ -2277,6 +2467,27 @@ document.addEventListener('click', async e=>{
     case 'kSchnellOk': await kundeSchnellSpeichern(b.dataset.beg==='1'); break;
     case 'aufgaben': view='aufgaben'; render(); window.scrollTo(0,0); break;
     case 'objAlle': view='objAlle'; render(); window.scrollTo(0,0); break;
+    case 'lager': lgEdit=null; lgBestell=null; view='lager'; render(); window.scrollTo(0,0); break;
+    case 'lgF': lgFilter=b.dataset.v; render(true); break;
+    case 'lgNeu': lgNeuArtikel(); break;
+    case 'lgOpen': lgOeffnen(b.dataset.id); break;
+    case 'lgAbbr': lgEdit=null; view='lager'; render(); break;
+    case 'lgSave': lgSpeichern(); break;
+    case 'lgDel': { if(!confirm('Artikel „'+lgEdit.name+'“ löschen?')) break; const id=lgEdit.id; setLager(lagerRoh().filter(x=>x.id!==id).concat([{id, geloescht:true, geaendert:nowIso()}])); lgEdit=null; view='lager'; render(); toast('Gelöscht'); break; }
+    case 'lgMerken': { const m=!lgEdit.merken; lgArtAendern(lgEdit.id, x=>{ x.merken=m; }); lgEdit.merken=m; render(true); toast(m?'Auf die Bestellliste gesetzt ✓':'Von der Bestellliste genommen'); break; }
+    case 'lgPlus': case 'lgMinus': { const x=lager().find(z=>z.id===b.dataset.id); if(!x) break; if(!lgGezaehlt(x)){ const v=prompt('Bestand jetzt (gezählt)?\n'+x.name,''); if(v===null||v.trim()==='') break; lgBestandSetzen(x.id, zahl(v), 'inventur'); } else lgBestandSetzen(x.id, Math.max(0, zahl(x.bestand)+(a==='lgPlus'?1:-1)), a==='lgPlus'?'zugang':'abgang'); render(true); const y=lager().find(z=>z.id===x.id); if(y&&lgNiedrig(y)&&a==='lgMinus') toast('Meldebestand erreicht – nachbestellen',3000); break; }
+    case 'lgZaehl': { const x=lager().find(z=>z.id===b.dataset.id); if(!x) break; const v=prompt('Bestand jetzt (gezählt)?\n'+x.name, lgGezaehlt(x)?zahlTxt(x.bestand):''); if(v===null||v.trim()==='') break; lgBestandSetzen(x.id, zahl(v), 'inventur'); render(true); break; }
+    case 'lgEingang': lgEinbuchen(b.dataset.id); break;
+    case 'lgBestellen': lgBestellenStart(); break;
+    case 'lgBRaus': delete lgBestell[b.dataset.id]; render(true); break;
+    case 'lgKopie': await lgKopieren(b.dataset.l); break;
+    case 'lgMail': lgMailen(b.dataset.l); break;
+    case 'lgBestellt': lgAlsBestellt(b.dataset.l); break;
+    case 'lgCsv': lgCsv(); break;
+    case 'lgEntnArt': lgEntnahmeStart('', lgEdit.id); break;
+    case 'lgEntnK': lgEntnahmeStart(b.dataset.n||selKunde, ''); break;
+    case 'lgEntnAbbr': { lgEntn=null; view=lgZurueck==='lgArt'?'lgArt':(lgZurueck||'lager'); render(); break; }
+    case 'lgEntnSave': await lgEntnSpeichern(); break;
     case 'objF': objFilter=b.dataset.v; render(true); break;
     case 'oOpenG': { const o=objekte.find(x=>x.id===b.dataset.id); if(o){ selKunde=o.kunde; selArt=o.art; openObj(o.id); } break; }
     case 'aufAdd': { const t=$('#aufText'); aufKunde=$('#aufKd').value; if(aufgabeNeu(t.value, $('#aufDat').value, aufKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else { alert('Bitte die Aufgabe eintragen.'); t.focus(); } break; }
@@ -2466,6 +2677,10 @@ document.addEventListener('input', e=>{
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(view==='kundeSchnell' && kEdit){ kEditInput(t); return; }
   if(view==='abr' && abrEdit){ abrInput(t); return; }
+  if(view==='lgArt' && lgEdit && t.dataset.lg){ lgEdit[t.dataset.lg]=t.value; if(t.tagName==='SELECT') render(true); return; }
+  if(view==='lgEntn' && lgEntn && t.dataset.le){ lgEntn[t.dataset.le]=t.type==='checkbox'?t.checked:t.value; if(t.dataset.le==='artId'){ const a=lager().find(x=>x.id===t.value); lgEntn.abrechnen=!!(a&&(a.vk!==''||a.lvnr)); } if(t.tagName==='SELECT'||t.type==='checkbox'||t.dataset.le==='menge'){ const p=t.selectionStart; render(true); if(t.dataset.le==='menge'){ const m=document.querySelector('[data-le="menge"]'); if(m){ m.focus(); try{ m.setSelectionRange(p,p); }catch(e){} } } } return; }
+  if(view==='lgBestellen' && lgBestell){ if(t.dataset.lgb){ lgBestell[t.dataset.lgb]=zahl(t.value); const a=lager().find(x=>x.id===t.dataset.lgb); if(a) lgSumNeu(a.lieferant||'ohne Lieferant'); return; } if(t.dataset.lgmail){ const o=liefRoh(); o[t.dataset.lgmail]=Object.assign(o[t.dataset.lgmail]||{}, {mail:t.value.trim()}); setLief(o); return; } if(t.id==='lgDazu' && t.value){ const a=lager().find(x=>x.id===t.value); lgBestell[t.value]=zahl(a&&a.bestellMenge)||1; render(true); return; } }
+  if(t.id==='lsuch'){ const q=t.value.trim().toLowerCase(); document.querySelectorAll('.lgItem').forEach(el=>{ el.style.display=!q||el.dataset.such.includes(q)?'':'none'; }); return; }
   if(t.id==='gsuch'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.gs').forEach(el=>{ const ok=!!q && el.dataset.such.includes(q); el.style.display=ok?'':'none'; if(ok) n++; });
     $('#gsErg').style.display=q?'':'none'; $('#kacheln').style.display=q?'none':''; $('#gsLeer').style.display=q&&!n?'':'none'; return; }
   if(t.id==='such'){ const q=t.value.trim().toLowerCase(); let n=0; document.querySelectorAll('.lstItem').forEach(el=>{ const ok=!q || el.dataset.such.includes(q); el.style.display = ok ? '' : 'none'; if(ok) n++; });
