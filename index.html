@@ -82,6 +82,8 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .kachel .ksub{font-size:14px;color:#666}
 .kachel .ksub.kwarn b{color:#C1272D}
 .kachel.kBreit{grid-column:1/-1}
+.lgBild{flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;border-radius:6px;overflow:hidden;padding:2px;box-sizing:border-box}
+.lgBild img{max-width:100%;max-height:100%;object-fit:contain}
 @media (min-width:900px){ .kacheln{grid-template-columns:repeat(5,1fr)} .kachel.kBreit{grid-column:auto} }
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .chip{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
@@ -178,10 +180,10 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
-<input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.0';
+const APPVER = '3.1';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -462,6 +464,7 @@ function render(keepScroll){
   if(view==='edit' && tab==='abschluss') initSigs();
   if(view==='list'||view==='start') showUsage();
   if(view==='kunde'||view==='kplan') kpNachRender();
+  if(view==='lager'||view==='lgArt'||view==='lgBestellen'||view==='lgEntn') lgFotosLaden();
   window.scrollTo(0, keepScroll ? y : 0);
 }
 async function showUsage(){
@@ -1253,6 +1256,7 @@ async function exportAll(){
   const fotos = {}; try{ objekte = await dbAll('objekte'); }catch(e){}
   const kpa = kpAlle(); for(const k of Object.keys(kpa)) if(k!=='_geaendert') for(const p of (kpa[k]||[])){ const f = await dbGet('fotos',p.id); if(f) fotos[p.id]=f.data; }
   for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
+  for(const a of lager()) if(a.foto){ const f = await dbGet('fotos',a.foto); if(f) fotos[a.foto]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
   const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh()});
@@ -1270,7 +1274,7 @@ async function importMulti(o){
     localStorage.setItem('wb_kplaene', JSON.stringify(a)); }
   let aufN=0; if(Array.isArray(o.aufgaben)){ const a=aufRoh(); o.aufgaben.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAufgaben(a); }
   if(Array.isArray(o.abrechnung)){ const a=abrRoh(); o.abrechnung.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAbr(a); }
-  if(Array.isArray(o.lager)){ const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
+  if(Array.isArray(o.lager)){ for(const e of o.lager) if(e&&e.foto&&fotos[e.foto]) await dbPut('fotos',{id:e.foto,data:fotos[e.foto]}); const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
   if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
   if(o.lieferanten && typeof o.lieferanten==='object') setLief(Object.assign({}, o.lieferanten, liefRoh()));
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
@@ -1872,13 +1876,14 @@ function abrZeile(a, mitKunde){
 }
 function vKundeAbrechnung(name){
   const kdnr=kdnrVon(name), b=buha(), A=abrechnung().filter(a=>kKey(a.kunde)===kKey(name)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||''));
-  const R=rechnungenVon(kdnr), G=angeboteVon(kdnr);
+  const R=rechnungenVon(kdnr), G=angeboteVon(kdnr), EW=b&&kdnr?(b.entwuerfe||[]).filter(r=>String(r.kdnr)===String(kdnr)).sort((x,y)=>{ const k=r=>!r.nr||r.nr.includes('_')?'zz':r.nr; return k(x).localeCompare(k(y)); }):[];
   const offen=A.filter(a=>!a.uebernommen), fertig=A.filter(a=>a.uebernommen);
   return `<div class="card" id="kAbr"><h2 style="margin-top:0">💶 Abrechnung & Buchhaltung</h2>
    <div class="btns"><button class="btn main" style="flex:1" data-a="abrNeu" data-t="leistung" data-n="${esc(name)}">＋ Leistung</button><button class="btn main" style="flex:1" data-a="abrNeu" data-t="fahrt" data-n="${esc(name)}">🚗 Fahrt</button><button class="btn main" style="flex:1" data-a="lgEntnK" data-n="${esc(name)}">📦 Material</button></div>
    ${offen.length?`<h3 style="margin:12px 0 4px">Erfasst, noch nicht in der Buchhaltung (${offen.length})</h3>${offen.map(a=>abrZeile(a)).join('')}${abrUngesendet().length?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden (${abrUngesendet().length})</button>`:''}`:''}
    <h3 style="margin:14px 0 4px">Rechnungen</h3>
-   ${R.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(fmtD(r.datum))} · <b>${eur(r.betrag)}</b><br><span class="small" style="color:${reUeber(r)?'#C1272D;font-weight:700':reOffen(r)?'#e07000':'#1d7a34'}">${esc(r.status||'')}${reOffen(r)&&r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}${reUeber(r)?' – überfällig':''}${r.bezahlt?' · bezahlt '+esc(fmtD(r.bezahlt)):''}</span></div></div>`).join('')||`<p class="muted">${b?'Keine Rechnungen.':'Noch keine Daten aus der Buchhaltung.'}</p>`}
+   ${R.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(fmtD(r.datum))} · <b>${eur(r.betrag)}</b><br><span class="small" style="color:${reUeber(r)?'#C1272D;font-weight:700':reOffen(r)?'#e07000':'#1d7a34'}">${esc(r.status||'')}${reOffen(r)&&r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}${reUeber(r)?' – überfällig':''}${r.bezahlt?' · bezahlt '+esc(fmtD(r.bezahlt)):''}</span></div></div>`).join('')||(EW.length?'':`<p class="muted">${b?'Keine Rechnungen im Rechnungsjournal.':'Noch keine Daten aus der Buchhaltung.'}</p>`)}
+   ${EW.length?`<p class="small muted" style="margin:8px 2px 2px"><b>Im Kundenordner, aber noch nicht im Rechnungsjournal:</b></p>${EW.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr||'ohne Nummer')}</b>${r.datum?' · '+esc(fmtD(r.datum)):' · Datum offen'}${r.betrag?' · <b>'+eur(r.betrag)+'</b>':''}<br><span class="small" style="color:${r.versenden?'#C1272D;font-weight:700':'#e07000'}">${r.versenden?'liegt in „Jetzt versenden“ – noch nicht ins Journal eingetragen':'Entwurf – später versenden'}</span><br><span class="small muted">${esc(r.datei)}</span></div></div>`).join('')}`:''}
    <h3 style="margin:14px 0 4px">Angebote</h3>
    ${G.map(g=>`<div class="item"><div class="grow"><b>${esc(g.nr)}</b> · ${esc(fmtD(g.datum))} · <b>${eur(g.betrag)}</b><br><span class="small" style="color:${agNachfassen(g)?'#C1272D;font-weight:700':'#666'}">${esc(g.status||'')}${g.gueltig?' · gültig bis '+esc(fmtD(g.gueltig)):''}${agNachfassen(g)?' – nachfassen':''}</span>${g.notiz?`<br><span class="small muted">${esc(g.notiz)}</span>`:''}</div></div>`).join('')||`<p class="muted">${b?'Keine Angebote.':''}</p>`}
    ${fertig.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Schon in der Buchhaltung (${fertig.length})</summary>${fertig.map(a=>abrZeile(a)).join('')}</details>`:''}
@@ -1978,6 +1983,42 @@ const LAGER_START = [
  ['Montagematerial','MM-CLIP','Deckenclips Rasterdecke, 100 Stück (MLZ)','Amazon','',11.80,'','','Packung',0,1,''],
  ['Montagematerial','MM-ISO','Isopropanol 99,9 % 500 ml (Reinigung Klebeuntergrund)','Amazon','',6.40,'','','Flasche',0,1,'']
 ];
+/* Bilder: eigenes Foto (a.foto → IndexedDB „fotos“) geht vor, sonst Zeichen (a.zeichen bzw. Vorgabe je Art.-Nr.), sonst Zeichnung je Bereich */
+const LG_BILD = {'RZ-GER':'E001,PO','RZ-PL':'PL,E001','RZ-PR':'E002,PR','RZ-E001-15':'E001','RZ-E002-15':'E002','RZ-DECKE':'E002,PR','RZ-HAENGE':'PL,E001,PR','RZ-E007':'E007','BZ-F001':'F001','EH-E003':'E003','EH-E010':'E010',
+  'HS-AUFZ':'txt:r:Aufzug im Brandfall|nicht benutzen','HS-BST':'txt:r:Brandschutztür|geschlossen halten','HS-NA':'txt:g:Notausgang|freihalten','FL-HALT-U':'ico:halter','FL-HALT-PB':'ico:halter','FL-SD6E':'ico:loescherS','FL-KS2ST':'ico:loescherC','KZ-RAHMEN':'ico:rahmen','FRP-DRUCK':'ico:frp'};
+const LG_ICO = {
+  halter:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><rect x="38" y="8" width="24" height="84" rx="4" fill="#9aa3ab"/><circle cx="50" cy="18" r="4" fill="#fff"/><circle cx="50" cy="82" r="4" fill="#fff"/><path d="M30 34 C30 24 70 24 70 34 V44 H30 Z" fill="none" stroke="#555" stroke-width="6"/><path d="M34 66 H66 V76 H34 Z" fill="#555"/>`,
+  loescherS:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><rect x="34" y="24" width="32" height="68" rx="10" fill="#C8102E"/><rect x="38" y="46" width="24" height="22" fill="#fff"/><text x="50" y="62" text-anchor="middle" font-family="Arial" font-weight="700" font-size="12" fill="#C8102E">AB</text><path d="M42 24 V14 H58 V24 M58 16 H72 L80 26" stroke="#222" stroke-width="5" fill="none"/>`,
+  loescherC:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><rect x="36" y="22" width="28" height="70" rx="10" fill="#C8102E"/><rect x="38" y="48" width="24" height="18" fill="#222"/><text x="50" y="61" text-anchor="middle" font-family="Arial" font-weight="700" font-size="10" fill="#fff">CO₂</text><path d="M44 22 V12 H56 V22 M56 14 H66 L76 30 L84 30" stroke="#222" stroke-width="5" fill="none"/>`,
+  rahmen:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><rect x="14" y="20" width="72" height="60" rx="3" fill="#cfd5da" stroke="#8a949c" stroke-width="5"/><rect x="22" y="28" width="56" height="44" fill="#fff"/><path d="M26 34 H50 V50 H74 M50 50 V68" stroke="#00843D" stroke-width="3" fill="none"/><circle cx="62" cy="40" r="4" fill="#C8102E"/>`,
+  frp:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><rect x="16" y="14" width="68" height="72" fill="#fff" stroke="#00843D" stroke-width="4"/><rect x="16" y="14" width="68" height="12" fill="#00843D"/><path d="M24 36 H58 V60 H76 M40 36 V76 M24 60 H40" stroke="#555" stroke-width="3" fill="none"/><path d="M48 70 H64 M58 64 L66 70 L58 76" stroke="#00843D" stroke-width="3" fill="none"/>`,
+  montage:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><circle cx="50" cy="50" r="28" fill="none" stroke="#8a949c" stroke-width="12"/><circle cx="50" cy="50" r="10" fill="#8a949c"/><path d="M72 66 L90 84" stroke="#555" stroke-width="8"/>`,
+  sonst:`<rect width="100" height="100" rx="8" fill="#f2f2f2"/><path d="M20 36 L50 22 L80 36 V70 L50 84 L20 70 Z M20 36 L50 50 L80 36 M50 50 V84" fill="none" stroke="#8a949c" stroke-width="5" stroke-linejoin="round"/>`};
+const LG_KATICO = {'Feuerlöscher':'loescherS','Feuerlöscher-Zubehör':'halter','Rahmen & Pläne':'rahmen','Montagematerial':'montage'};
+function lgTxtSvg(farbe, text){ const c=farbe==='g'?'#00843D':'#C8102E', z=text.split('|');
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto"><rect x="2" y="24" width="96" height="52" rx="4" fill="#fff" stroke="${c}" stroke-width="4"/>${z.map((t,i)=>`<text x="50" y="${z.length>1?46+i*16:56}" text-anchor="middle" font-family="Arial" font-weight="700" font-size="${t.length>16?9.5:11}" fill="${c}">${esc(t)}</text>`).join('')}</svg>`; }
+function lgBild(a, px){
+  const box=(inner,bg)=>`<div class="lgBild" style="width:${px}px;height:${px}px;${bg||''}">${inner}</div>`;
+  if(a.foto && fotoCache[a.foto]) return box(`<img src="${fotoCache[a.foto]}" alt="">`);
+  if(a.foto) return box('<span style="font-size:'+Math.round(px/3)+'px">📷</span>');
+  const z=a.zeichen||LG_BILD[a.artnr]||'';
+  if(z.startsWith('txt:')){ const p=z.split(':'); return box(lgTxtSvg(p[1], p.slice(2).join(':'))); }
+  if(z.startsWith('ico:')) return box(`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto">${LG_ICO[z.slice(4)]||LG_ICO.sonst}</svg>`);
+  const ids=z.split(',').filter(x=>ZEICHEN[x]);
+  if(ids.length) return box(`<div style="display:flex;width:100%;background:${ZEICHEN[ids[0]].c};border-radius:4px;overflow:hidden">${ids.map(id=>`<div style="flex:1">${zeichenSvg(id)}</div>`).join('')}</div>`);
+  return box(`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto">${LG_ICO[LG_KATICO[a.kat]]||LG_ICO.sonst}</svg>`);
+}
+let lgFotoLauf=false;
+async function lgFotosLaden(){ if(lgFotoLauf) return; lgFotoLauf=true; let neu=0; try{ for(const a of lager()){ if(a.foto && !fotoCache[a.foto]){ const f=await dbGet('fotos',a.foto); if(f){ fotoCache[a.foto]=f.data; neu++; } } } } finally{ lgFotoLauf=false; } if(neu && /^lg|^lager$/.test(view)) render(true); }
+async function lgFotoDatei(file){
+  if(!file || !lgEdit) return; const url=URL.createObjectURL(file);
+  try{ const img=await loadImg(url); const s=Math.min(1, 600/Math.max(img.naturalWidth||img.width, img.naturalHeight||img.height)); const c=document.createElement('canvas'); c.width=Math.round((img.naturalWidth||img.width)*s); c.height=Math.round((img.naturalHeight||img.height)*s);
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height); const data=c.toDataURL('image/jpeg',0.82);
+    const id=uid(); await dbPut('fotos',{id,data}); fotoCache[id]=data; const alt=lgEdit.foto; lgEdit.foto=id;
+    if(!lgEdit.neu){ lgArtAendern(lgEdit.id, z=>{ z.foto=id; }); if(alt){ try{ await dbDel('fotos',alt); }catch(e){} } }
+    render(true); toast('Foto gespeichert ✓');
+  }catch(e){ alert('Das Bild konnte nicht gelesen werden.'); } finally{ URL.revokeObjectURL(url); }
+}
 function lagerRoh(){ const s=localStorage.getItem('wb_lager'); if(s===null){ const t=nowIso(); const a=LAGER_START.map(z=>({id:uid(), kat:z[0], artnr:z[1], name:z[2], lieferant:z[3], lnr:z[4], ek:z[5]===''?'':String(z[5]).replace('.',','), vk:z[6]===''?'':String(z[6]).replace('.',','), lvnr:z[7], einheit:z[8], bestand:null, melde:z[9], bestellMenge:z[10], notiz:z[11], geaendert:t})); setLager(a); return a; } try{ return JSON.parse(s)||[]; }catch(e){ return []; } }
 const lager = ()=>lagerRoh().filter(a=>!a.geloescht);
 function setLager(a){ localStorage.setItem('wb_lager', JSON.stringify(a)); }
@@ -1998,8 +2039,8 @@ function vLager(){
   let F=L; if(lgFilter==='_nb') F=nb; else if(lgFilter==='_ng') F=ng; else if(lgFilter==='_best') F=best; else if(lgFilter) F=L.filter(a=>(a.kat||'Sonstiges')===lgFilter);
   const gr={}; F.forEach(a=>{ (gr[a.kat||'Sonstiges']=gr[a.kat||'Sonstiges']||[]).push(a); });
   const zeile=a=>{ const n=lgNiedrig(a), g=lgGezaehlt(a), vkEk=a.vk!==''&&a.ek!==''&&zahl(a.vk)<zahl(a.ek);
-    return `<div class="item lgItem" data-such="${esc((a.name+' '+a.artnr+' '+(a.lnr||'')+' '+(a.lieferant||'')+' '+(a.kat||'')).toLowerCase())}">
-     <div class="grow" style="cursor:pointer" data-a="lgOpen" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lieferant?' · '+esc(a.lieferant):''}${a.lnr?' '+esc(a.lnr):''} · EK ${a.ek!==''?eur(a.ek):'–'} · VK ${a.vk!==''?eur(a.vk):'–'}${vkEk?' <b style="color:#C1272D">VK unter EK!</b>':''}</span>
+    return `<div class="item lgItem" style="gap:10px" data-such="${esc((a.name+' '+a.artnr+' '+(a.lnr||'')+' '+(a.lieferant||'')+' '+(a.kat||'')).toLowerCase())}">
+     <div style="cursor:pointer" data-a="lgOpen" data-id="${a.id}">${lgBild(a,64)}</div><div class="grow" style="cursor:pointer" data-a="lgOpen" data-id="${a.id}"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lieferant?' · '+esc(a.lieferant):''}${a.lnr?' '+esc(a.lnr):''} · EK ${a.ek!==''?eur(a.ek):'–'} · VK ${a.vk!==''?eur(a.vk):'–'}${vkEk?' <b style="color:#C1272D">VK unter EK!</b>':''}</span>
      ${a.bestellt?`<br><span class="small" style="color:#e07000;font-weight:700">bestellt: ${esc(zahlTxt(a.bestellt.menge))} am ${esc(fmtD(a.bestellt.datum))}</span>`:''}${n?'<br><span class="small" style="color:#C1272D;font-weight:700">nachbestellen</span>':''}${a.merken&&!a.bestellt?'<br><span class="small" style="color:#C1272D">auf der Bestellliste</span>':''}</div>
      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
       ${a.bestellt?`<button class="btn" style="min-height:44px;padding:4px 10px;border-color:#1d7a34;color:#1d7a34" data-a="lgEingang" data-id="${a.id}" title="Ware ist da">📥</button>`:''}
@@ -2023,7 +2064,7 @@ function vLgArt(){
   const dl=(id,arr)=>`<datalist id="${id}">${[...new Set(arr.filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
   const bew=lgBewRoh().filter(b=>b.artId===a.id).sort((x,y)=>(y.geaendert||'').localeCompare(x.geaendert||'')).slice(0,15);
   const link=lgShopLink(a);
-  return `<div class="bar"><button data-a="lgAbbr">← Zurück</button><h1>📦 ${a.neu?'Neuer Artikel':esc(a.artnr||'Artikel')}</h1></div><main><div class="card">
+  return `<div class="bar"><button data-a="lgAbbr">← Zurück</button><h1>📦 ${a.neu?'Neuer Artikel':esc(a.artnr||'Artikel')}</h1></div><main><div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${lgBild(a,150)}<div style="flex:1;min-width:200px"><div class="btns" style="margin:0"><button class="btn main" style="flex:1" data-a="lgFotoCam">📷 Foto machen</button><button class="btn" style="flex:1" data-a="lgFotoWahl">🖼 Bild wählen</button></div>${a.foto?'<button class="btn" style="width:100%;margin-top:8px" data-a="lgFotoWeg">Foto entfernen (Zeichen/Zeichnung zeigen)</button>':''}<label class="f" style="margin-top:8px"><span>Zeichen als Bild (wenn kein Foto)</span><select data-lg="zeichen"><option value="">– automatisch –</option>${Object.entries(ZEICHEN).map(([k,z])=>`<option value="${k}" ${a.zeichen===k?'selected':''}>${esc(k)} – ${esc(z.n)}</option>`).join('')}</select></label></div></div><div class="card">
    <label class="f"><span>Bezeichnung *</span>${inp('name','z. B. Feuerlöscher-Wandhalterung')}</label>
    <div class="row2"><label class="f"><span>Eigene Art.-Nr.</span>${inp('artnr','z. B. FL-HALT')}</label><label class="f"><span>Bereich</span>${inp('kat','z. B. Rettungszeichen','list="dlKat"')}</label></div>
    <div class="row2"><label class="f"><span>Lieferant</span>${inp('lieferant','z. B. Amazon','list="dlLief"')}</label><label class="f"><span>Art.-Nr. beim Lieferanten (bei Amazon: ASIN)</span>${inp('lnr','z. B. B07QBP92LJ')}</label></div>
@@ -2070,7 +2111,7 @@ function vLgBestellen(){
    <p class="muted" style="margin:0 4px 10px">Vorgeschlagen: alles am Meldebestand und alles, was du auf die Bestellliste gesetzt hast. Mengen anpassen, dann je Lieferant bestellen. <b>Abschicken bzw. im Shop kaufen machst du selbst</b> – danach „✓ bestellt“ tippen, dann erscheint der Artikel als „bestellt“ und du buchst ihn beim Eintreffen mit 📥 ein.</p>
    ${Object.entries(gr).map(([l,arr])=>{ const s=arr.reduce((x,a)=>x+zahl(lgBestell[a.id])*zahl(a.ek),0), info=lf[l]||{}, ama=/amazon/i.test(l);
     return `<div class="card"><h2 style="margin-top:0">${esc(l)}</h2>
-     ${arr.map(a=>{ const link=lgShopLink(a); return `<div class="item"><div class="grow"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lnr?' · Lief.-Nr. '+esc(a.lnr):''} · Bestand ${lgGezaehlt(a)?esc(zahlTxt(a.bestand)):'?'} · EK ${a.ek!==''?eur(a.ek):'–'}</span>${link?`<br><a class="small" href="${esc(link)}" target="_blank" rel="noopener" style="color:#C1272D">🔗 im Shop öffnen</a>`:''}</div>
+     ${arr.map(a=>{ const link=lgShopLink(a); return `<div class="item" style="gap:10px">${lgBild(a,48)}<div class="grow"><b>${esc(a.name)}</b><br><span class="small muted">${esc(a.artnr||'')}${a.lnr?' · Lief.-Nr. '+esc(a.lnr):''} · Bestand ${lgGezaehlt(a)?esc(zahlTxt(a.bestand)):'?'} · EK ${a.ek!==''?eur(a.ek):'–'}</span>${link?`<br><a class="small" href="${esc(link)}" target="_blank" rel="noopener" style="color:#C1272D">🔗 im Shop öffnen</a>`:''}</div>
        <input type="text" inputmode="decimal" data-lgb="${a.id}" value="${esc(zahlTxt(lgBestell[a.id]))}" style="width:70px;text-align:center;font-size:18px"><button class="btn" style="min-height:44px;padding:0 10px" data-a="lgBRaus" data-id="${a.id}" title="nicht bestellen">✕</button></div>`; }).join('')}
      <p style="margin:8px 2px">Summe Einkauf ca.: <b data-lgsum="${esc(l)}">${eur(s)}</b></p>
      ${ama?'':`<label class="f"><span>E-Mail des Lieferanten (wird gemerkt)</span><input type="email" data-lgmail="${esc(l)}" value="${esc(info.mail||'')}" placeholder="bestellung@…"></label>`}
@@ -2103,7 +2144,7 @@ function vLgEntn(){
    <label class="f"><span>Kunde *</span><select data-le="kunde"><option value="">– Kunde wählen –</option>${alleKunden().map(k=>`<option ${kKey(k.name)===kKey(e.kunde)?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>
    <label class="f"><span>Artikel *</span><select data-le="artId"><option value="">– Artikel wählen –</option>${L.map(x=>`<option value="${x.id}" ${x.id===e.artId?'selected':''}>${esc(x.name)} – Bestand ${lgGezaehlt(x)?zahlTxt(x.bestand):'?'}</option>`).join('')}</select></label>
    <div class="row2"><label class="f"><span>Menge *</span><input type="text" inputmode="decimal" data-le="menge" value="${esc(e.menge)}" style="font-size:19px"></label><label class="f"><span>Datum</span><input type="date" data-le="datum" value="${esc(e.datum)}"></label></div>
-   ${a?`<p class="muted" style="margin:4px 0">Bestand danach: <b>${lgGezaehlt(a)?esc(zahlTxt(zahl(a.bestand)-zahl(e.menge))):'nicht gezählt'}</b> ${esc(a.einheit||'')}</p>`:''}
+   ${a?`<div style="margin:6px 0">${lgBild(a,110)}</div>`:''}${a?`<p class="muted" style="margin:4px 0">Bestand danach: <b>${lgGezaehlt(a)?esc(zahlTxt(zahl(a.bestand)-zahl(e.menge))):'nicht gezählt'}</b> ${esc(a.einheit||'')}</p>`:''}
    <label style="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:17px"><input type="checkbox" data-le="abrechnen" ${e.abrechnen?'checked':''} style="width:26px;height:26px"> Gleich als Leistung erfassen (abrechnen)${a?` – ${a.lvnr?esc(a.lvnr)+', ':''}${eur(preis)} je ${esc(a.einheit||'Stück')} = <b>${eur(preis*zahl(e.menge))}</b>`:''}</label>
    ${a&&e.abrechnen&&!preis?'<p style="color:#C1272D;margin:6px 0 0">Kein Verkaufspreis hinterlegt – Preis bitte danach in der Leistung eintragen.</p>':''}
   </div><button class="btn main big" data-a="lgEntnSave">📤 Entnehmen</button></main>`;
@@ -2488,6 +2529,9 @@ document.addEventListener('click', async e=>{
     case 'lgEntnK': lgEntnahmeStart(b.dataset.n||selKunde, ''); break;
     case 'lgEntnAbbr': { lgEntn=null; view=lgZurueck==='lgArt'?'lgArt':(lgZurueck||'lager'); render(); break; }
     case 'lgEntnSave': await lgEntnSpeichern(); break;
+    case 'lgFotoCam': $('#lgFotoCam').click(); break;
+    case 'lgFotoWahl': $('#lgFotoIn').click(); break;
+    case 'lgFotoWeg': { const alt=lgEdit.foto; lgEdit.foto=''; if(!lgEdit.neu) lgArtAendern(lgEdit.id, z=>{ z.foto=''; }); if(alt){ try{ await dbDel('fotos',alt); }catch(e){} delete fotoCache[alt]; } render(true); break; }
     case 'objF': objFilter=b.dataset.v; render(true); break;
     case 'oOpenG': { const o=objekte.find(x=>x.id===b.dataset.id); if(o){ selKunde=o.kunde; selArt=o.art; openObj(o.id); } break; }
     case 'aufAdd': { const t=$('#aufText'); aufKunde=$('#aufKd').value; if(aufgabeNeu(t.value, $('#aufDat').value, aufKunde)){ render(true); toast('Aufgabe gespeichert ✓'); } else { alert('Bitte die Aufgabe eintragen.'); t.focus(); } break; }
@@ -2655,6 +2699,7 @@ document.addEventListener('keydown', e=>{
 document.addEventListener('change', async e=>{
   const t = e.target;
   if(t.dataset && t.dataset.auf){ const a=aufRoh(); const x=a.find(z=>z.id===t.dataset.auf); if(x){ x.erledigt=t.checked; x.geaendert=nowIso(); setAufgaben(a); if(t.checked) toast('Erledigt ✓'); setTimeout(()=>render(true), t.checked?400:0); } return; }
+  if(t.id==='lgFotoCam'||t.id==='lgFotoIn'){ const fl=t.files&&t.files[0]; t.value=''; if(fl) await lgFotoDatei(fl); return; }
   if(t.dataset.a==='erg'){ markChange(); cur.ergebnis=t.value; logIt('Gesamtergebnis: '+t.value); await flushSave(); render(true); }
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
