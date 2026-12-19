@@ -99,6 +99,12 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .kIcon .kz.rot{background:#C1272D}
 .kIcon.lauft{border-color:#1d7a34;color:#1d7a34}.kIcon.lauft .ki{background:#E6F3E9}
 @media (min-width:600px){ .kIcons{grid-template-columns:repeat(5,1fr)} }
+.sigDlg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:10px}
+.sigDlg .sigBox{background:#fff;border-radius:16px;padding:14px;width:min(900px,100%);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.sigDlg .sigT{font-size:20px;font-weight:700;color:#C1272D;margin-bottom:4px}
+.sigDlg canvas{width:100%;aspect-ratio:3/1;border:2px solid #70665C;border-radius:10px;touch-action:none;background:#fff;display:block}
+.tnSig{width:auto!important;margin:0!important;padding:6px 10px!important}.tnSig.ok{border-color:#1d7a34;color:#1d7a34}
+.sigZeile{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}.sigZeile .sigVor{border:1px solid #ddd;border-radius:8px;padding:2px 6px;background:#fff}
 .kHaupt{display:flex;gap:8px;margin:0 0 8px}.kHaupt .btn{flex:1;margin:0}
 .kalGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .kalWt{text-align:center;font-size:13px;color:#777;font-weight:700}
@@ -216,7 +222,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '4.2';
+const APPVER = '4.3';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -601,6 +607,7 @@ function autoAufgaben(){
   schulungen().forEach(s=>{ const d=schNaechste(s); if(s.status!=='durchgefuehrt' && s.datum && s.datum<today()) r.push({rot:true, a:'schOpen', id:s.id, txt:`${schArt(s).name} ${s.kunde} vom ${fmtD(s.datum)}: als durchgeführt markieren`}); else if(d && d<=addDays(today(),60)) r.push({rot:d<today(), a:'schOpen', id:s.id, txt:`${s.kunde}: Wiederholung ${schArt(s).name} fällig ${fmtD(d)} – Termin anbieten`}); });
   { const m=zOffen().reduce((s,z)=>s+zMin(z),0); if(m>=60) r.push({rot:false, a:'zeiten', txt:`${hm(m)} Std. erfasste Zeit noch nicht abgerechnet`}); }
   if(!(autoSichMoeglich() && localStorage.getItem('wb_sichOrdner')) && tageSeit(localStorage.getItem('wb_letzteSicherung'))>3) r.push({rot:true, a:'exportAll', txt:'Datensicherung: seit über 3 Tagen keine Gesamtsicherung – „💾 Sichern“'});
+  try{ verantwGruppen(list.filter(b=>!isSuperseded(b))).filter(g=>g.ue.length && tageSeit(g.erinnert)>7).forEach(g=>r.push({rot:true, a:'offen', txt:g.b.kunde+': '+g.ue.length+(g.ue.length>1?' Mängel':' Mangel')+' bei '+g.name+' überfällig – Erinnerung senden'})); }catch(e){}
   { const nb=lgNachbestellen().length; if(nb) r.push({rot:false, a:'lager', txt:`Material: ${nb} Artikel nachbestellen`}); }
   if(buhaZuSenden()) r.push({rot:false, a:'buhaSenden', txt:`${buhaZuSenden()} Einträge an die Buchhaltung senden`});
   return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
@@ -769,7 +776,7 @@ function vOffen(){
      <div class="grow"><b>${esc(r.b.kunde)}</b> · Nr. ${r.m.nr} · ${esc((r.m.text||'').slice(0,70))}<br>
      <span class="muted" style="${overdue(r.m)?'color:#C1272D;font-weight:700':''}">Frist ${esc(fmtD(r.m.frist))||'–'}${overdue(r.m)?' – überfällig':''} · ${esc(STATUS[r.m.status]||'offen')}${r.m.verantw?' · '+esc(r.m.verantw):''}</span></div></div>`).join('')}
    ${rows.length>40?`<p class="muted">… und ${rows.length-40} weitere</p>`:''}
-  </div>`;
+  </div>${vVerantwKarte(list.filter(b=>!isSuperseded(b)))}`;
 }
 function vList(){
   const seen = {}; const kunden = list.slice().sort((a,b)=>b.updated-a.updated).filter(b=>{ const k=(b.kunde||'').trim().toLowerCase(); if(!k||seen[k]) return false; seen[k]=1; return true; }).sort((a,b)=>a.kunde.localeCompare(b.kunde));
@@ -971,6 +978,7 @@ function vAbschluss(){
    <canvas class="sig" id="sigKunde" width="700" height="200"></canvas>
    ${locked()?'':'<button class="btn warn" data-a="sigclr" data-s="sigKunde" style="margin-top:6px">Unterschrift löschen</button>'}
   </div>
+  ${vVerantwKarte([cur])}
   <div class="card"><h2>Fertig machen</h2>
    ${locked()?`<p>🔒 Version ${cur.version} abgeschlossen am ${esc(cur.lockedAt)}.<br><span class="muted" style="word-break:break-all">Prüfsumme: ${esc(cur.hash||'–')}</span></p>
       <button class="btn big" data-a="newVer">✎ Korrektur als neue Version anlegen</button>
@@ -1123,6 +1131,53 @@ async function shareMangel(){
 function mailMangel(){
   const m=cur.maengel[mIdx];
   location.href = 'mailto:'+encodeURIComponent(mailOf(m.verantw))+'?subject='+encodeURIComponent('Mängelmitteilung Nr. '+m.nr+' – Brandschutzbegehung '+fmtD(cur.datum)+' – '+cur.kunde)+'&body='+encodeURIComponent(mText(m));
+}
+/* ===== Mängel an Verantwortliche: eine Mail je Person, Erinnerung bei Fristablauf ===== */
+function mailLog(){ try{ return JSON.parse(localStorage.getItem('wb_mailLog')||'{}'); }catch(e){ return {}; } }
+function mailLogSetzen(b, M, feld){ const L=mailLog(), t=nowIso(); M.forEach(m=>{ const k=b.id+'|'+m.nr; L[k]=Object.assign({}, L[k], {[feld]:t}); }); localStorage.setItem('wb_mailLog', JSON.stringify(L)); }
+function mailVon(b, name){
+  const n=String(name||'').trim().toLowerCase(); if(!n) return '';
+  const p=personen(b).find(x=>x.name && x.name.toLowerCase()===n); if(p&&p.mail) return p.mail;
+  const k=kundenListe().find(x=>kKey(x.firma)===kKey(b.kunde)); const ap=k&&(k.ansprechpartner||[]).find(a=>a.name && (a.name.toLowerCase()===n || a.name.toLowerCase().includes(n) || n.includes(a.name.toLowerCase())));
+  return ap&&ap.mail ? ap.mail : '';
+}
+function verantwGruppen(B){
+  const G=[];
+  B.forEach(b=>{ const by={}; (b.maengel||[]).forEach(m=>{ if(!isMangel(m) || m.status!=='offen' || !String(m.verantw||'').trim()) return; const k=m.verantw.trim(); (by[k]=by[k]||[]).push(m); });
+    Object.entries(by).forEach(([name,M])=>{ const L=mailLog(); G.push({b, name, M, mail:mailVon(b,name), ue:M.filter(overdue), gesendet:M.filter(m=>(L[b.id+'|'+m.nr]||{}).mail).length, erinnert:M.map(m=>(L[b.id+'|'+m.nr]||{}).erinnert).filter(Boolean).sort().pop()||''}); }); });
+  return G.sort((a,c)=>c.ue.length-a.ue.length);
+}
+function sammelText(g, erinnerung){
+  const M=erinnerung?g.ue:g.M, b=g.b;
+  return `Guten Tag ${g.name},\n\n`+(erinnerung
+    ? `zur Brandschutzbegehung vom ${fmtD(b.datum)} (${b.kunde}) ist bei folgenden Punkten die Frist abgelaufen. Bitte teilen Sie uns kurz mit, ob die Maßnahmen erledigt sind bzw. bis wann sie erledigt werden:\n\n`
+    : `bei der Brandschutzbegehung vom ${fmtD(b.datum)} (${b.kunde}${b.objekt?', '+b.objekt:''}) wurden folgende Punkte festgestellt, für die Sie als verantwortlich eingetragen sind:\n\n`)+
+   M.map(m=>`Nr. ${m.nr}${m.ort?' – '+m.ort:''}\n  Feststellung: ${m.text||'-'}\n  Maßnahme: ${m.massnahme||'-'}\n  Priorität: ${PRIO[m.prio]?PRIO[m.prio].long:m.prio}\n  Frist: ${fmtD(m.frist)||'-'}${erinnerung?' (abgelaufen)':''}`).join('\n\n')+
+   `\n\nBitte melden Sie die Erledigung mit Datum zurück – gern mit einem Foto.\nDie Verantwortung für die Beseitigung liegt beim Arbeitgeber bzw. Betreiber (§ 3 ArbSchG).\n\nMit freundlichen Grüßen\n${b.durch||DURCH}\n${FIRMA}\n${KONTAKT_TXT}`;
+}
+const KONTAKT_TXT='Tel. 0171 / 6753942 · info@weinand-brandschutzschulungen.de';
+async function sammelSenden(bid, name, erinnerung, teilen){
+  const g=verantwGruppen(list.filter(b=>b.id===bid)).find(x=>x.name===name); if(!g) return;
+  const M=erinnerung?g.ue:g.M; if(!M.length){ alert('Keine überfälligen Mängel für '+name+'.'); return; }
+  const betreff=(erinnerung?'Erinnerung: offene Brandschutzmängel – ':'Brandschutzmängel zur Erledigung – ')+g.b.kunde+' (Begehung '+fmtD(g.b.datum)+')', text=sammelText(g, erinnerung);
+  if(teilen && navigator.share){
+    const files=[]; for(const m of M) for(const [k,id] of (m.fotos||[]).entries()){ const f=fotoCache[id]||((await dbGet('fotos',id))||{}).data; if(!f) continue; const blob=await (await fetch(f)).blob(); files.push(new File([blob], 'Mangel_'+m.nr+'_Foto_'+(k+1)+'.jpg', {type:'image/jpeg'})); }
+    const d={title:betreff, text:(g.mail?'An: '+g.mail+'\n\n':'')+text}; if(files.length && navigator.canShare && navigator.canShare({files})) d.files=files;
+    try{ await navigator.share(d); }catch(e){ if(e.name==='AbortError') return; }
+  } else {
+    if(!g.mail && !confirm('Für „'+name+'“ ist keine E-Mail-Adresse hinterlegt.\nTrotzdem E-Mail öffnen (Empfänger selbst eintragen)?')) return;
+    location.href='mailto:'+encodeURIComponent(g.mail||'')+'?subject='+encodeURIComponent(betreff)+'&body='+encodeURIComponent(text);
+  }
+  mailLogSetzen(g.b, M, erinnerung?'erinnert':'mail'); setTimeout(()=>render(true), 800);
+}
+function vVerantwKarte(B, titel){
+  const G=verantwGruppen(B); if(!G.length) return '';
+  const tab=!!navigator.share;
+  return `<div class="card"><h2 style="margin-top:0">✉ ${titel||'Mängel an Verantwortliche senden'}</h2>
+   <p class="small muted" style="margin-top:0">Eine Nachricht je Person mit allen offenen Mängeln${tab?' – „Teilen“ hängt die Fotos an':''}. Du siehst die Mail vor dem Senden und schickst sie selbst ab.</p>
+   ${G.map(g=>`<div class="item" style="flex-wrap:wrap;gap:6px"><div class="grow" style="min-width:200px"><b>${esc(g.name)}</b>${B.length>1?' · '+esc(g.b.kunde):''}<br><span class="small ${g.mail?'muted':''}" style="${g.mail?'':'color:#C1272D'}">${g.mail?esc(g.mail):'keine E-Mail hinterlegt'} · ${g.M.length} offen${g.ue.length?` · <b style="color:#C1272D">${g.ue.length} überfällig</b>`:''}${g.gesendet?' · gesendet ✓':''}${g.erinnert?' · erinnert '+esc(fmtD(g.erinnert.slice(0,10))):''}</span></div>
+     <div style="display:flex;gap:6px;flex-wrap:wrap">${tab?`<button class="btn tnSig" data-a="vSend" data-id="${g.b.id}" data-n="${esc(g.name)}" data-v="teilen">📤 Teilen</button>`:''}<button class="btn tnSig" data-a="vSend" data-id="${g.b.id}" data-n="${esc(g.name)}" data-v="mail">✉ E-Mail</button>${g.ue.length?`<button class="btn tnSig" style="border-color:#C1272D;color:#C1272D" data-a="vSend" data-id="${g.b.id}" data-n="${esc(g.name)}" data-v="${tab?'teilen':'mail'}" data-e="1">⏰ Erinnerung</button>`:''}</div></div>`).join('')}
+  </div>`;
 }
 function mailKunde(){
   const M=cur.maengel.filter(isMangel);
@@ -1281,6 +1336,28 @@ function initSigs(){
   });
 }
 
+/* Unterschrift im Vollbild-Fenster (Schulung, Prüfprotokoll, Auftrag) – liefert PNG, 'skip' oder null */
+function sigDialog(titel, hinweis, mitSkip){
+  return new Promise(res=>{
+    const d=document.createElement('div'); d.className='sigDlg';
+    d.innerHTML=`<div class="sigBox"><div class="sigT">${esc(titel)}</div>${hinweis?`<div class="small muted" style="margin-bottom:6px">${esc(hinweis)}</div>`:''}
+      <canvas width="900" height="300"></canvas><div class="small muted" style="text-align:center;margin:4px 0 8px">Mit dem Finger oder Stift im weißen Feld unterschreiben</div>
+      <div class="btns"><button class="btn" data-x="leer" style="flex:1">↺ Neu</button>${mitSkip?'<button class="btn" data-x="skip" style="flex:1">⏭ Überspringen</button>':''}<button class="btn" data-x="abbr" style="flex:1">✕ Abbrechen</button><button class="btn main" data-x="ok" style="flex:2">✓ Übernehmen</button></div></div>`;
+    document.body.appendChild(d);
+    const c=d.querySelector('canvas'), x=c.getContext('2d'); let last=null, dirty=false;
+    const leeren=()=>{ x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.strokeStyle='#ccc'; x.lineWidth=2; x.beginPath(); x.moveTo(40,240); x.lineTo(860,240); x.stroke(); dirty=false; }; leeren();
+    const pos=e=>{ const r=c.getBoundingClientRect(); return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]; };
+    c.addEventListener('pointerdown',e=>{ e.preventDefault(); c.setPointerCapture(e.pointerId); last=pos(e); dirty=true; });
+    c.addEventListener('pointermove',e=>{ if(!last) return; const p=pos(e); x.strokeStyle='#0a1a6a'; x.lineWidth=4; x.lineCap='round'; x.lineJoin='round'; x.beginPath(); x.moveTo(last[0],last[1]); x.lineTo(p[0],p[1]); x.stroke(); last=p; });
+    const end=()=>{ last=null; }; c.addEventListener('pointerup',end); c.addEventListener('pointercancel',end);
+    const zu=v=>{ d.remove(); res(v); };
+    d.addEventListener('click',e=>{ const b=e.target.closest('[data-x]'); if(!b) return; const a=b.dataset.x;
+      if(a==='leer') leeren(); else if(a==='abbr') zu(null); else if(a==='skip') zu('skip');
+      else if(a==='ok'){ if(!dirty){ alert('Bitte zuerst unterschreiben.'); return; } const k=document.createElement('canvas'); k.width=450; k.height=150; const kx=k.getContext('2d'); kx.fillStyle='#fff'; kx.fillRect(0,0,450,150); kx.drawImage(c,0,0,450,150); zu(k.toDataURL('image/jpeg',0.8)); } });
+  });
+}
+const sigImg = (s, h)=>s?`<img src="${s}" alt="Unterschrift" style="height:${h||46}px;max-width:100%;display:block">`:'';
+
 /* ================= Prüfsumme ================= */
 async function calcHash(b){
   try{
@@ -1374,6 +1451,7 @@ async function importMulti(o){
   if(Array.isArray(o.lager)){ for(const e of o.lager) if(e&&e.foto&&fotos[e.foto]) await dbPut('fotos',{id:e.foto,data:fotos[e.foto]}); const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
   if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setTermine(a); }
   if(Array.isArray(o.kdoks)) for(const d of o.kdoks) if(d&&d.id&&fotos[d.id]&&!(await dbGet('fotos',d.id))) await dbPut('fotos',{id:d.id,data:fotos[d.id]});
+  if(o.mailLog && typeof o.mailLog==='object'){ const L=mailLog(); Object.entries(o.mailLog).forEach(([k,v])=>{ L[k]=Object.assign({}, v, L[k]); }); localStorage.setItem('wb_mailLog', JSON.stringify(L)); }
   if(o.kalQuitt && typeof o.kalQuitt==='object') localStorage.setItem('wb_kalQuitt', JSON.stringify(Object.assign({}, o.kalQuitt, kalQuittRoh())));
   aufN += lsMerge('wb_zeiten', o.zeiten) + lsMerge('wb_schulungen', o.schulungen) + lsMerge('wb_belege', o.belege) + lsMerge('wb_kdoks', o.kdoks);
   if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
@@ -2083,7 +2161,7 @@ function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCod
 const istLaptop = ()=>location.protocol==='file:';
 
 /* ================= 1) Datensicherung ================= */
-const SICH_LS = ['wb_aufgaben','wb_abrechnung','wb_lager','wb_termine','wb_kplaene','wb_kunden_eigen','wb_zeiten','wb_schulungen','wb_belege','wb_kdoks','wb_kalQuitt'];
+const SICH_LS = ['wb_aufgaben','wb_abrechnung','wb_lager','wb_termine','wb_kplaene','wb_kunden_eigen','wb_zeiten','wb_schulungen','wb_belege','wb_kdoks','wb_kalQuitt','wb_mailLog'];
 const sichSig = ()=>hashStr(list.map(b=>b.id+':'+(b.updated||0)).join(',')+'|'+objekte.map(o=>o.id+':'+(o.updated||0)).join(',')+'|'+SICH_LS.map(k=>localStorage.getItem(k)||'').join('|'));
 async function sicherungsDaten(){
   await flushSave();
@@ -2093,7 +2171,7 @@ async function sicherungsDaten(){
   for(const b of all) for(const id of fids(b)) await add(id);
   for(const a of lager()) if(a.foto) await add(a.foto);
   for(const d of kdoks()) await add(d.id);
-  return {all, fotos, payload:{app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh(), zeiten:lsArr('wb_zeiten'), schulungen:lsArr('wb_schulungen'), belege:lsArr('wb_belege'), kdoks:lsArr('wb_kdoks'), kalQuitt:kalQuittRoh()}};
+  return {all, fotos, payload:{app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh(), zeiten:lsArr('wb_zeiten'), schulungen:lsArr('wb_schulungen'), belege:lsArr('wb_belege'), kdoks:lsArr('wb_kdoks'), kalQuitt:kalQuittRoh(), mailLog:mailLog()}};
 }
 async function gesichertMarkieren(all){
   const now=Date.now(); for(const b of all){ b.lastExport=now; try{ await dbPut('begehungen', b); }catch(e){} }
@@ -2114,16 +2192,44 @@ async function autoSichEinrichten(){
     if(await autoSichern(true, true)) alert('Automatische Sicherung ist eingerichtet ✓\n\nOrdner: '+h.name+'\nDie App sichert ab jetzt alle 5 Minuten (wenn sich etwas geändert hat) und beim Schließen – eine Datei pro Tag, die letzten 30 Tage bleiben erhalten.'); }
   catch(e){ if(e.name!=='AbortError') alert('Der Ordner konnte nicht gewählt werden: '+e.message); }
 }
+/* Ordner „Datensicherung_WBS-App“: Laptop schreibt nach \Laptop_automatisch, liest neue Sicherungen aus \Tablet (Tablet + Handy) */
+async function sichZiel(h){ try{ return await h.getDirectoryHandle('Laptop_automatisch'); }catch(e){ return h; } }
+async function sichQuelle(h){ try{ return await h.getDirectoryHandle('Tablet'); }catch(e){ return null; } }
+let sichMitAbgleich=null;
+async function autoImport(h){
+  const q=await sichQuelle(h); sichMitAbgleich=!!q; if(!q) return 0;
+  let seen={}; try{ seen=JSON.parse(localStorage.getItem('wb_sichImp')||'{}'); }catch(e){}
+  const neu=[]; for await (const [n,e] of q.entries()){ if(e.kind!=='file' || !/\.json$/i.test(n)) continue; const f=await e.getFile(); const k=n+'|'+f.size+'|'+f.lastModified; if(!seen[k]) neu.push({n,f,k}); }
+  neu.sort((a,b)=>a.f.lastModified-b.f.lastModified);
+  let ok=0, enc=0;
+  for(const x of neu){
+    let o=null; try{ o=JSON.parse(await x.f.text()); }catch(e){}
+    seen[x.k]=nowIso();
+    if(!o || o.app!=='weinand-begehung') continue;
+    if(o.enc){ enc++; continue; }
+    if(!o.multi) continue;
+    const A=window.alert, C=window.confirm; window.alert=()=>{}; window.confirm=()=>true;
+    try{ await importMulti(o); ok++; } catch(e){ console.error(e); } finally{ window.alert=A; window.confirm=C; }
+  }
+  localStorage.setItem('wb_sichImp', JSON.stringify(seen));
+  if(ok){ localStorage.setItem('wb_sichAbgleich', nowIso()); list=(await dbAll('begehungen')).map(migrate); render(true); toast('🔄 '+ok+' Sicherung'+(ok>1?'en':'')+' vom Tablet/Handy automatisch übernommen', 5000); }
+  if(enc) toast(enc+' Sicherung mit Passwort im Ordner „Tablet“ – bitte mit „📂 Laden“ öffnen', 6000);
+  return ok;
+}
 async function autoSichern(sofort, mitGeste){
   if(!autoSichMoeglich() || sichLaeuft) return false; const h=await sichHandleLaden(); if(!h) return false;
   let p='prompt'; try{ p=await h.queryPermission({mode:'readwrite'}); if(p!=='granted' && mitGeste) p=await h.requestPermission({mode:'readwrite'}); }catch(e){}
   if(p!=='granted'){ if(sichStatus!=='frei'){ sichStatus='frei'; if(view==='start') render(true); } return false; }
+  sichLaeuft=true;
+  try{ await autoImport(h); }catch(e){ console.error(e); }
+  sichLaeuft=false;
   if(!sofort && localStorage.getItem('wb_sichSig')===sichSig()){ sichStatus='ok'; return false; }
   sichLaeuft=true;
   try{
     const {all, payload}=await sicherungsDaten();
-    const fh=await h.getFileHandle('WBS_Sicherung_'+today()+'.json',{create:true}); const w=await fh.createWritable(); await w.write(JSON.stringify(payload)); await w.close();
-    try{ const alt=[]; for await (const [n,e] of h.entries()){ if(e.kind==='file' && /^WBS_Sicherung_\d{4}-\d{2}-\d{2}\.json$/.test(n)) alt.push(n); } for(const n of alt.sort().slice(0,-30)) await h.removeEntry(n); }catch(e){}
+    const ziel=await sichZiel(h);
+    const fh=await ziel.getFileHandle('WBS_Sicherung_'+today()+'.json',{create:true}); const w=await fh.createWritable(); await w.write(JSON.stringify(payload)); await w.close();
+    try{ const alt=[]; for await (const [n,e] of ziel.entries()){ if(e.kind==='file' && /^WBS_Sicherung_\d{4}-\d{2}-\d{2}\.json$/.test(n)) alt.push(n); } for(const n of alt.sort().slice(0,-30)) await ziel.removeEntry(n); }catch(e){}
     localStorage.setItem('wb_sichAuto', nowIso()); sichStatus='ok'; await gesichertMarkieren(all); return true;
   }catch(e){ sichStatus='fehler'; console.error(e); if(view==='start') render(true); return false; }
   finally{ sichLaeuft=false; }
@@ -2135,7 +2241,9 @@ function sichZeile(){
     if(!ordner) return `<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="sichEinrichten">⚙ Automatische Sicherung einrichten (einmalig Ordner wählen)</button>`;
     if(sichStatus==='frei') return `<div class="errbox" style="cursor:pointer;margin-top:8px" data-a="sichFrei"><b>Automatische Sicherung pausiert.</b> Hier tippen und „Bei jedem Besuch zulassen“ wählen.</div>`;
     if(sichStatus==='fehler') return `<div class="errbox" style="cursor:pointer;margin-top:8px" data-a="sichFrei"><b>Automatische Sicherung fehlgeschlagen.</b> Hier tippen für einen neuen Versuch.</div>`;
-    return `<p class="small" style="margin:8px 4px 0;color:#1d7a34">🟢 Automatische Sicherung an · Ordner „${esc(ordner)}“${auto?' · zuletzt '+esc(fmtD(auto.slice(0,10)))+' '+esc(auto.slice(11)):''} <a href="#" data-a="sichEinrichten" style="color:#888">ändern</a></p>`;
+    const abg=localStorage.getItem('wb_sichAbgleich');
+    return `<p class="small" style="margin:8px 4px 0;color:#1d7a34">🟢 Automatische Sicherung an · Ordner „${esc(ordner)}“${auto?' · zuletzt '+esc(fmtD(auto.slice(0,10)))+' '+esc(auto.slice(11)):''} <a href="#" data-a="sichEinrichten" style="color:#888">ändern</a></p>
+     ${sichMitAbgleich===false?`<p class="small" style="margin:2px 4px 0;color:#C1272D">Kein automatischer Abgleich mit Tablet/Handy: bitte über „ändern“ den Ordner <b>Datensicherung_WBS-App</b> wählen (nicht den Unterordner).</p>`:sichMitAbgleich?`<p class="small" style="margin:2px 4px 0;color:#1d7a34">🔄 Abgleich mit Tablet/Handy an${abg?' · zuletzt übernommen '+esc(fmtD(abg.slice(0,10)))+' '+esc(abg.slice(11)):''}</p>`:''}`;
   }
   const t=tageSeit(man);
   return `<p class="small" style="margin:8px 4px 0;${t>3?'color:#C1272D;font-weight:700':'color:#555'}">💾 Letzte Gesamtsicherung: ${man?esc(fmtD(man.slice(0,10)))+(t>3?' – vor '+t+' Tagen, bitte „💾 Sichern“':''):'noch nie – bitte „💾 Sichern“ tippen'}</p>`;
@@ -2267,7 +2375,9 @@ function vSchulung(){
    <div class="card"><h2 style="margin-top:0">Teilnehmer (${T.length}${teil?' · '+teil+' teilgenommen':''})</h2>
     ${T.map((t,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><input type="checkbox" data-tnteil="${i}" ${t.teil?'checked':''} title="teilgenommen" style="width:24px;height:24px;flex:none"><span class="small muted" style="width:22px">${i+1}</span>
       <input data-tn="${i}:name" value="${esc(t.name||'')}" placeholder="Name" style="flex:1 1 110px"><input data-tn="${i}:vorname" value="${esc(t.vorname||'')}" placeholder="Vorname" style="flex:1 1 110px"><input data-tn="${i}:funktion" value="${esc(t.funktion||'')}" placeholder="Funktion" style="flex:1 1 110px"><input data-tn="${i}:gruppe" value="${esc(t.gruppe||'')}" placeholder="Gr." style="width:48px;flex:none">
-      <button class="btn" style="width:auto;margin:0;padding:6px 10px" data-a="tnDel" data-i="${i}">✕</button></div>`).join('')||'<p class="muted">Noch keine Teilnehmer.</p>'}
+      <button class="btn tnSig${t.sig?' ok':''}" data-a="tnSig" data-i="${i}" title="Unterschrift">${t.sig?'✓ ✍':'✍'}</button><button class="btn" style="width:auto;margin:0;padding:6px 10px" data-a="tnDel" data-i="${i}">✕</button></div>`).join('')||'<p class="muted">Noch keine Teilnehmer.</p>'}
+    ${T.length?`<button class="btn main" style="margin-top:8px" data-a="tnSigAlle">✍ Unterschriften einsammeln (${T.filter(t=>t.sig).length} von ${T.length}) – Tablet herumgeben</button>`:''}
+    <div class="sigZeile"><button class="btn tnSig${s.sigRef?' ok':''}" data-a="schSigRef">✍ Referent${s.sigRef?' ✓':''}</button><button class="btn tnSig${s.sigAg?' ok':''}" data-a="schSigAg">✍ Arbeitgeber / Verantwortlicher${s.sigAg?' ✓':''}</button>${s.sigAgName?`<span class="small muted">${esc(s.sigAgName)}</span>`:''}</div>
     <div class="btns"><button class="btn" style="flex:1" data-a="tnNeu">＋ Teilnehmer</button>${T.length?`<button class="btn" style="flex:1" data-a="tnAlle">☑ alle haben teilgenommen</button>`:''}${vorige&&!T.length?`<button class="btn" style="flex:1" data-a="tnVorige">↺ ${vorige.teilnehmer.length} von ${esc(fmtD(vorige.datum))} übernehmen</button>`:''}</div>
     <details style="margin-top:8px"><summary style="cursor:pointer;color:#C1272D;font-weight:700">Viele Namen auf einmal einfügen</summary><p class="small muted">Eine Zeile je Person: Name, Vorname, Funktion (z. B. aus Excel kopiert – Tabulator geht auch)</p><textarea id="tnPaste" rows="5"></textarea><button class="btn" data-a="tnPaste">＋ einfügen</button></details>
    </div>
@@ -2298,15 +2408,15 @@ function vSchDruck(){
     ${s.grundlage?`<p class="zText small">Grundlage: ${esc(s.grundlage)}</p>`:''}
     ${inh.length?`<h4>INHALTE</h4><ul class="zListe">${inh.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`:''}
     <h4>DATEN</h4><table><tr><td class="k">Datum</td><td>${esc(d)}</td></tr><tr><td class="k">Ort</td><td>${esc(s.ort||'')}</td></tr>${s.dauer?`<tr><td class="k">Dauer / Umfang</td><td>${esc(s.dauer)}</td></tr>`:''}</table>
-    <div class="sigs avoid"><div><br>Ort, Datum</div><div>${esc(DURCH)}<br>Ausbilder</div></div>
+    <div class="sigs avoid"><div><br>${s.ort?esc(String(s.ort).split(',').pop().trim())+', ':''}${esc(d)}<br>Ort, Datum</div><div>${sigImg(s.sigRef)}${esc(DURCH)}<br>Ausbilder</div></div>
     ${A.hinweis?`<p class="small" style="color:#555">${esc(A.hinweis)}</p>`:''}${FUSS}</div>`).join('');
   const leer=Math.max(0, (T.length<20?20:T.length+3)-T.length);
   return knopf+`<div class="report">${kopf('Teilnehmer- und Unterschriftenliste', esc(s.titel||A.titel), esc(s.kunde)+'<br>'+esc(d)+(s.zeit?' · '+esc(s.zeit):''))}
    <table><tr><td class="k">Kunde / Ort</td><td>${esc(s.kunde)}${s.ort?' · '+esc(s.ort):''}</td></tr><tr><td class="k">Datum / Uhrzeit</td><td>${esc(d)}${s.zeit?' · '+esc(s.zeit):''}${s.dauer?' · '+esc(s.dauer):''}</td></tr>${s.grundlage?`<tr><td class="k">Grundlage</td><td>${esc(s.grundlage)}</td></tr>`:''}${inh.length?`<tr><td class="k">Inhalte</td><td>${inh.map(esc).join(' · ')}</td></tr>`:''}<tr><td class="k">Referent</td><td>${esc(DURCH)}</td></tr></table>
    <h4>TEILNEHMER</h4><table class="tnL"><thead><tr><th class="c">Nr.</th><th>Name, Vorname</th><th>Funktion</th><th class="c">Gr.</th><th style="width:38%">Unterschrift</th></tr></thead>
-   ${T.map((t,i)=>`<tr><td class="c">${i+1}</td><td>${esc([t.name,t.vorname].filter(Boolean).join(', '))}</td><td>${esc(t.funktion||'')}</td><td class="c">${esc(t.gruppe||'')}</td><td></td></tr>`).join('')}${Array.from({length:leer},(_,i)=>`<tr><td class="c">${T.length+i+1}</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>
+   ${T.map((t,i)=>`<tr><td class="c">${i+1}</td><td>${esc([t.name,t.vorname].filter(Boolean).join(', '))}</td><td>${esc(t.funktion||'')}</td><td class="c">${esc(t.gruppe||'')}</td><td style="padding:1px 4px">${sigImg(t.sig,30)}</td></tr>`).join('')}${Array.from({length:leer},(_,i)=>`<tr><td class="c">${T.length+i+1}</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>
    <p class="small">Mit meiner Unterschrift bestätige ich die Teilnahme an der oben genannten Schulung.</p>
-   <div class="sigs avoid"><div><br>Datum, Unterschrift Referent</div><div><br>Datum, Unterschrift Arbeitgeber / Verantwortlicher</div></div>${FUSS}</div>`;
+   <div class="sigs avoid"><div>${sigImg(s.sigRef)}${s.sigRef?esc(d)+', '+esc(DURCH):''}<br>Datum, Unterschrift Referent</div><div>${sigImg(s.sigAg)}${s.sigAg?esc(d)+(s.sigAgName?', '+esc(s.sigAgName):''):''}<br>Datum, Unterschrift Arbeitgeber / Verantwortlicher</div></div>${FUSS}</div>`;
 }
 function vKundeSchulungen(name){ const S=schulungen().filter(s=>kKey(s.kunde)===kKey(name)).sort((a,b)=>(b.datum||'9').localeCompare(a.datum||'9'));
   return `<div class="card"><h2 style="margin-top:0">🎓 Schulungen (${S.length})</h2>${S.slice(0,6).map(s=>{ const w=schNaechste(s); return `<div class="item kzeile" data-a="schOpen" data-id="${s.id}"><div class="grow"><b>${esc(schArt(s).name)}</b> · ${s.datum?esc(fmtD(s.datum)):'Datum offen'}<br><span class="small muted">${(s.teilnehmer||[]).length} Teilnehmer · ${s.status==='durchgefuehrt'?'✓ durchgeführt':'geplant'}${w?' · Wiederholung '+esc(fmtD(w)):''}</span></div><span class="pfeil">›</span></div>`; }).join('')}
@@ -2386,7 +2496,7 @@ function vBelegDruck(){
   const pos=(x.pos||[]).map((p,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc(p.titel||'')}</b>${p.text?'<br><span class="small">'+esc(p.text).replace(/\n/g,'<br>')+'</span>':''}</td><td class="c">${esc(zahlTxt(p.menge))}</td><td class="c">${esc(p.einheit||'')}</td><td class="r">${eur(p.preis)}</td><td class="r">${eur(zahl(p.menge)*zahl(p.preis))}</td></tr>`).join('');
   const info=[[B.nrTxt,nr],['Kundennummer',x.kdnr],[B.datTxt,fmtD(x.datum)],x.typ==='re'?['Leistungsdatum',x.leistungsdatum]:['gültig bis',fmtD(x.gueltig)],['Ansprechpartner','Guido Weinand']].filter(r=>r[1]);
   return `<div class="bar noprint"><button data-a="${fertig?'belZur':'belEditZur'}">← Zurück</button><h1>${B.ico} ${B.name} ${esc(nr)}</h1></div>
-  <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button>${fertig&&x.typ==='ag'?'<button class="btn" data-a="agZuRe">🧾 In Rechnung umwandeln</button>':''}${fertig?'<button class="btn" data-a="belKopie">⧉ Als Vorlage kopieren</button>':''}</div>
+  <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button>${fertig&&x.typ==='ag'?'<button class="btn" data-a="agZuRe">🧾 In Rechnung umwandeln</button>':''}${fertig?'<button class="btn" data-a="belKopie">⧉ Als Vorlage kopieren</button>':''}${fertig&&x.typ==='ag'?`<button class="btn${x.sigAuftrag?' tnSig ok':''}" data-a="agSig">✍ Kunde erteilt Auftrag${x.sigAuftrag?' ✓':''}</button>`:''}</div>
    <p class="muted">${fertig?'Im Druckfenster „Als PDF speichern“ wählen und als „'+esc(x.nr)+'.pdf“ im Kundenordner (11_Rechnungen bzw. 02_Angebot) ablegen.':'Vorschau – erst nach „Fertigstellen“ mit Nummer.'}</p></div>
   <div class="report beleg">${fertig?'':'<div class="wmEntwurf">ENTWURF</div>'}
    <div class="firm"><img class="logoc" src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div>
@@ -2402,7 +2512,7 @@ function vBelegDruck(){
     <div class="blZahl avoid"><div>Empfänger: ${esc(BANK.anzeige)}<br>Bank: ${esc(BANK.bank)}<br>IBAN: ${ibanTxt(BANK.iban)}<br>Betrag: ${eur(belSumme(x))}<br>Verwendungszweck: ${esc(fertig?x.nr:'')}<br><span class="small">Mit dem GiroCode rechts füllt Ihre Banking-App die Überweisung automatisch aus.</span></div>${fertig?`<div style="text-align:center">${QR.svg(epcCode(x),118)}<div class="small">GiroCode</div></div>`:''}</div>`
    :`<p>Dieses Angebot ist freibleibend und gültig bis ${esc(fmtD(x.gueltig))}. Zahlungsziel ${esc(x.ziel||10)} Tage nach Rechnungseingang ohne Abzug.</p>${x.schluss?`<p>${esc(x.schluss)}</p>`:''}`}
    <p class="avoid" style="margin-top:18px">Mit freundlichen Grüßen<br><br><b>Guido Weinand</b><br>Brandschutzbeauftragter IHK<br>WEINAND-Brandschutzschulungen</p>
-   ${x.typ==='ag'?`<div class="avoid" style="border:1px solid #999;padding:10px;margin-top:14px"><b>Auftragserteilung</b><br>Hiermit beauftragen wir die Leistungen dieses Angebots ${esc(fertig?x.nr:'')} vom ${esc(fmtD(x.datum))}.<br><br><br>____________________________________________<br><span class="small">Ort, Datum · Unterschrift / Stempel ${esc(x.kunde)}</span></div>`:''}
+   ${x.typ==='ag'?`<div class="avoid" style="border:1px solid #999;padding:10px;margin-top:14px"><b>Auftragserteilung</b><br>Hiermit beauftragen wir die Leistungen dieses Angebots ${esc(fertig?x.nr:'')} vom ${esc(fmtD(x.datum))}.<br>${x.sigAuftrag?`<br>${sigImg(x.sigAuftrag,50)}<span>${esc(fmtD(x.sigAuftragDatum||''))}${x.sigAuftragName?', '+esc(x.sigAuftragName):''}</span><br>`:'<br><br>'}____________________________________________<br><span class="small">Ort, Datum · Unterschrift / Stempel ${esc(x.kunde)}</span></div>`:''}
    <div class="fuss">WEINAND-Brandschutzschulungen · Guido Weinand · Im Dorfpesch 10 · 54597 Schwirzheim<br>${KONTAKT}<br>Kleinunternehmer gem. § 19 UStG · Steuernummer: ${BANK.stnr} · ${esc(BANK.bank)} · IBAN: ${ibanTxt(BANK.iban)}</div>
   </div>`;
 }
@@ -3043,11 +3153,11 @@ function prProtokoll(o,x){
    <h4>PRÜFKRITERIEN</h4><table><thead><tr><th class="c">Nr.</th><th>Prüfkriterium / Grundlage</th><th>Ergebnis</th></tr></thead>${rows}</table>
    <h4 class="avoid">GESAMTURTEIL</h4><table class="avoid"><tr><td class="k">Ergebnis</td><td style="font-weight:700;color:${x.col}">${esc(x.urteil)}</td></tr><tr><td class="k">Prüfplakette angebracht</td><td>${esc(x.plakette||'')}</td></tr>${x.fazit?`<tr><td class="k">Zusammenfassung / Maßnahmen</td><td>${esc(x.fazit).replace(/\n/g,'<br>')}</td></tr>`:''}</table>
    ${o.art==='tuer'?'<p class="small">Die konkrete Türbaureihe und der zugehörige Verwendbarkeitsnachweis haben Vorrang. Schließzeit 5 ± 2 s aus 90° und Selbstschließung ab mindestens 10° sind Angaben der Hörmann-Anleitung 5002575 (5434099), Stand 01/2025; nur anwenden, wenn diese Anleitung zur konkreten Ausführung passt. Keine eigenmächtigen Änderungen oder Reparaturen.</p>':''}
-   <div class="sigs avoid"><div>${esc(fmtD(x.datum))}, ${esc(x.durch)}<br>Datum, Unterschrift Prüfer</div><div><br>Datum, Kenntnisnahme Betreiber</div></div>
+   <div class="sigs avoid"><div>${sigImg(x.sigP)}${esc(fmtD(x.datum))}, ${esc(x.durch)}<br>Datum, Unterschrift Prüfer</div><div>${sigImg(x.sigB)}${x.sigB?esc(fmtD(x.datum))+(x.sigBName?', '+esc(x.sigBName):''):''}<br>Datum, Kenntnisnahme Betreiber</div></div>
    ${FUSS}</div>`;
 }
 let prDruck = null;
-function vPrDruck(){ return `<div class="bar noprint"><button data-a="oBack">← Zurück</button><h1>Prüfprotokoll</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>${prProtokoll(curObj, curObj.historie[prDruck])}`; }
+function vPrDruck(){ return `<div class="bar noprint"><button data-a="oBack">← Zurück</button><h1>Prüfprotokoll</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div>${(()=>{ const x=curObj.historie[prDruck]; return `<div class="sigZeile"><button class="btn tnSig${x.sigP?' ok':''}" data-a="prSig" data-v="P">✍ Prüfer unterschreibt${x.sigP?' ✓':''}</button><button class="btn tnSig${x.sigB?' ok':''}" data-a="prSig" data-v="B">✍ Betreiber unterschreibt${x.sigB?' ✓':''}</button></div>`; })()}</div>${prProtokoll(curObj, curObj.historie[prDruck])}`; }
 function vEtiketten(){
   const O=objekte.filter(o=>kKey(o.kunde)===kKey(selKunde)).sort((a,b)=>(a.art+a.nr).localeCompare(b.art+b.nr,'de',{numeric:true}));
   return `<div class="bar noprint"><button data-a="eBack">← Zurück</button><h1>QR-Etiketten</h1></div>
@@ -3191,6 +3301,13 @@ document.addEventListener('click', async e=>{
     case 'schDel': if(confirm('Schulung „'+schArt(schEdit).name+'“ löschen?')){ lsLoeschen('wb_schulungen', schEdit.id); schEdit=null; view='schulungen'; render(); toast('Gelöscht'); } break;
     case 'schDruck': if(schSpeichern(true)){ schDruckModus=b.dataset.v; view='schDruck'; render(); window.scrollTo(0,0); } break;
     case 'tnNeu': schEdit.teilnehmer.push({id:uid(), name:'', vorname:'', funktion:'', gruppe:'', teil:false}); schEdit.dirty=true; render(true); { const f=document.querySelectorAll('[data-tn$=":name"]'); if(f.length) f[f.length-1].focus(); } break;
+    case 'vSend': await sammelSenden(b.dataset.id, b.dataset.n, b.dataset.e==='1', b.dataset.v==='teilen'); break;
+    case 'tnSig': { const t=schEdit.teilnehmer[i]; if(!t) break; const n=[t.vorname,t.name].filter(Boolean).join(' ')||'Teilnehmer '+(i+1); const s=await sigDialog(n, 'Ich bestätige die Teilnahme an: '+(schEdit.titel||schArt(schEdit).titel)+(schEdit.datum?' am '+fmtD(schEdit.datum):''), false); if(s&&s!=='skip'){ t.sig=s; t.teil=true; schEdit.dirty=true; schSpeichern(true); render(true); toast('Unterschrift gespeichert ✓'); } break; }
+    case 'tnSigAlle': { const T=schEdit.teilnehmer; let n=0; for(let k=0;k<T.length;k++){ const t=T[k]; if(t.sig) continue; const nm=[t.vorname,t.name].filter(Boolean).join(' ')||'Teilnehmer '+(k+1); const s=await sigDialog((k+1)+' / '+T.length+': '+nm, 'Bitte unterschreiben und dann „Übernehmen“ – danach das Tablet weitergeben.', true); if(s===null) break; if(s==='skip') continue; t.sig=s; t.teil=true; n++; schEdit.dirty=true; schSpeichern(true); } render(true); if(n) toast(n+' Unterschriften gespeichert ✓'); break; }
+    case 'schSigRef': { const s=await sigDialog('Referent: '+DURCH, 'Unterschrift des Referenten', false); if(s){ schEdit.sigRef=s; schEdit.dirty=true; schSpeichern(true); render(true); } break; }
+    case 'schSigAg': { const nm=prompt('Name des Arbeitgebers / Verantwortlichen:', schEdit.sigAgName||''); if(nm===null) break; const s=await sigDialog('Arbeitgeber / Verantwortlicher'+(nm?': '+nm:''), 'Bestätigung der Schulung '+(schEdit.titel||schArt(schEdit).titel), false); if(s){ schEdit.sigAg=s; schEdit.sigAgName=nm; schEdit.dirty=true; schSpeichern(true); render(true); } break; }
+    case 'prSig': { const x=curObj.historie[prDruck], P=b.dataset.v==='P'; let nm=''; if(!P){ nm=prompt('Name Betreiber / Verantwortlicher:', x.sigBName||''); if(nm===null) break; } const s=await sigDialog(P?'Prüfer: '+(x.durch||DURCH):'Kenntnisnahme Betreiber'+(nm?': '+nm:''), 'Prüfprotokoll '+curObj.nr+' vom '+fmtD(x.datum), false); if(s){ if(P) x.sigP=s; else { x.sigB=s; x.sigBName=nm; } await saveObj(curObj); render(true); toast('Unterschrift gespeichert ✓'); } break; }
+    case 'agSig': { const x=belEdit; const nm=prompt('Name des Auftraggebers (wer unterschreibt?):', x.sigAuftragName||x.zHd&&String(x.zHd).replace(/^z\.\s*Hd\.\s*/,'')||''); if(nm===null) break; const s=await sigDialog('Auftragserteilung '+x.nr+(nm?' – '+nm:''), 'Hiermit beauftragen wir die Leistungen dieses Angebots ('+eur(belSumme(x))+').', false); if(s){ x.sigAuftrag=s; x.sigAuftragName=nm; x.sigAuftragDatum=today(); x.geaendert=nowIso(); lsSpeichern('wb_belege', JSON.parse(JSON.stringify(x))); render(true); toast('Auftrag unterschrieben ✓ – jetzt drucken bzw. als PDF speichern', 5000); } break; }
     case 'tnDel': schEdit.teilnehmer.splice(i,1); schEdit.dirty=true; render(true); break;
     case 'tnAlle': schEdit.teilnehmer.forEach(t=>t.teil=true); schEdit.dirty=true; render(true); break;
     case 'tnVorige': { const v=schulungen().filter(x=>x.id!==schEdit.id && kKey(x.kunde)===kKey(schEdit.kunde) && (x.teilnehmer||[]).length).sort((a,c)=>(c.datum||'').localeCompare(a.datum||''))[0]; if(v){ schEdit.teilnehmer=v.teilnehmer.map(t=>({id:uid(), name:t.name, vorname:t.vorname, funktion:t.funktion, gruppe:'', teil:false})); schEdit.dirty=true; render(true); } break; }
