@@ -81,10 +81,15 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .kachel > b{font-size:20px;margin-top:4px}
 .kachel .ksub{font-size:14px;color:#666}
 .kachel .ksub.kwarn b{color:#C1272D}
-.kachel.kBreit{grid-column:1/-1}
+.kalGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.kalWt{text-align:center;font-size:13px;color:#777;font-weight:700}
+.kalTag{position:relative;min-height:56px;border:1px solid #ddd;border-radius:6px;background:#fff;padding:3px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit}
+.kalTag b{font-size:15px}.kalTag.heute{border:2px solid #C1272D}.kalTag.heute b{color:#C1272D}.kalTag.sel{background:#fdecec}
+.kalPunkte{font-size:11px;line-height:1.2;letter-spacing:-1px}
+.kalRot{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#C1272D}
 .lgBild{flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;border-radius:6px;overflow:hidden;padding:2px;box-sizing:border-box}
 .lgBild img{max-width:100%;max-height:100%;object-fit:contain}
-@media (min-width:900px){ .kacheln{grid-template-columns:repeat(5,1fr)} .kachel.kBreit{grid-column:auto} }
+@media (min-width:900px){ .kacheln{grid-template-columns:repeat(3,1fr)} }
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .chip{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
 .chip.on{background:#C1272D;border-color:#C1272D;color:#fff;font-weight:700}
@@ -183,7 +188,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.2';
+const APPVER = '3.3';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -445,6 +450,8 @@ function render(keepScroll){
   else if(view==='abr' && abrEdit) app.innerHTML = vAbr();
   else if(view==='objAlle') app.innerHTML = vObjAlle();
   else if(view==='lager') app.innerHTML = vLager();
+  else if(view==='kalender') app.innerHTML = vKalender();
+  else if(view==='termin' && tmEdit) app.innerHTML = vTermin();
   else if(view==='lgArt' && lgEdit) app.innerHTML = vLgArt();
   else if(view==='lgBestellen' && lgBestell) app.innerHTML = vLgBestellen();
   else if(view==='lgEntn' && lgEntn) app.innerHTML = vLgEntn();
@@ -503,7 +510,8 @@ function vStart(){
     ${kachel('kunden','👥','Kunden', `${ks.length} Kunden`)}
     ${kachel('objAlle','🧯','Prüfobjekte', objekte.length?`${objekte.length} gesamt${oRot?' · <b>'+oRot+' überfällig</b>':''}${oGelb?' · '+oGelb+' bald':''}`:'noch keine', oRot)}
     ${kachel('liste','📋','Begehungen', `${list.length} gesamt${entw?' · '+entw+' in Arbeit':''}`)}
-    ${(()=>{ const L=lager(), nb=lgNachbestellen().length, be=L.filter(a=>a.bestellt).length; return kachel('lager','📦','Material & Lager', `${L.length} Artikel${nb?' · <b>'+nb+' nachbestellen</b>':''}${be?' · '+be+' bestellt':''}`, nb).replace('class="kachel"','class="kachel kBreit"'); })()}
+    ${(()=>{ const L=lager(), nb=lgNachbestellen().length, be=L.filter(a=>a.bestellt).length; return kachel('lager','📦','Material & Lager', `${L.length} Artikel${nb?' · <b>'+nb+' nachbestellen</b>':''}${be?' · '+be+' bestellt':''}`, nb); })()}
+    ${(()=>{ const E=kalEintraege(), h=today(), ue=E.filter(e=>e.rot).length, wo=E.filter(e=>e.d>=h&&e.d<=addDays(h,7)).length, heute=E.filter(e=>e.d===h).length; return kachel('kalender','📅','Kalender & Fristen', [ue?'<b>'+ue+' überfällig</b>':'', heute?heute+' heute':'', wo+' in 7 Tagen'].filter(Boolean).join(' · '), ue); })()}
    </div>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button></div>
    ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
@@ -533,6 +541,7 @@ function autoAufgaben(){
   const b=buha();
   if(b){ (b.rechnungen||[]).filter(reUeber).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:true, a:'kunde', n:k?k.name:x.kunde, txt:`Rechnung ${x.nr} (${x.kunde}, ${eur(x.betrag)}) seit ${fmtD(x.faellig)} fällig – Zahlung prüfen / mahnen`}); });
     (b.angebote||[]).filter(agNachfassen).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:false, a:'kunde', n:k?k.name:x.kunde, txt:`Angebot ${x.nr} (${x.kunde}, ${eur(x.betrag)}) – Gültigkeit abgelaufen ${fmtD(x.gueltig)}, nachfassen`}); }); }
+  termine().filter(x=>x.datum===today()||x.datum===addDays(today(),1)).forEach(x=>r.push({rot:false, a:'kalender', txt:(x.datum===today()?'Heute':'Morgen')+(x.zeit?' '+x.zeit+' Uhr':'')+': '+x.text+(x.kunde?' ('+x.kunde+')':'')}));
   { const nb=lgNachbestellen().length; if(nb) r.push({rot:false, a:'lager', txt:`Material: ${nb} Artikel nachbestellen`}); }
   if(abrUngesendet().length) r.push({rot:false, a:'buhaSenden', txt:`${abrUngesendet().length} Leistungen/Fahrten an die Buchhaltung senden`});
   return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
@@ -637,6 +646,7 @@ function vKunde(){
     <button class="btn" data-a="kPlanSprung">🗺 Pläne (${kplaene(name).length})</button>
     <button class="btn" data-a="kArt" data-art="loescher">🧯 Feuerlöscher (${objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').length})</button>
     <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
+    <button class="btn" data-a="tmNeu" data-n="${esc(name)}">📅 Termin</button>
     <button class="btn" data-a="kAbrSprung">💶 Abrechnung${(()=>{ const R=rechnungenVon(k.kdnr).filter(reOffen).length, E=abrOffen().filter(a=>kKey(a.kunde)===kKey(name)).length; return (R||E)?' ('+[R?R+' Rg. offen':'',E?E+' erfasst':''].filter(Boolean).join(', ')+')':''; })()}</button>
     <button class="btn" data-a="scan">📷 QR scannen</button>
    </div>
@@ -1271,7 +1281,7 @@ async function exportAll(){
   for(const a of lager()) if(a.foto){ const f = await dbGet('fotos',a.foto); if(f) fotos[a.foto]=f.data; }
   const pw = await askPw(); if(pw===null) return;
   const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh()});
+  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh()});
   const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
   download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
   for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
@@ -1287,6 +1297,7 @@ async function importMulti(o){
   let aufN=0; if(Array.isArray(o.aufgaben)){ const a=aufRoh(); o.aufgaben.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAufgaben(a); }
   if(Array.isArray(o.abrechnung)){ const a=abrRoh(); o.abrechnung.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAbr(a); }
   if(Array.isArray(o.lager)){ for(const e of o.lager) if(e&&e.foto&&fotos[e.foto]) await dbPut('fotos',{id:e.foto,data:fotos[e.foto]}); const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
+  if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setTermine(a); }
   if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
   if(o.lieferanten && typeof o.lieferanten==='object') setLief(Object.assign({}, o.lieferanten, liefRoh()));
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
@@ -1966,6 +1977,85 @@ function buhaSenden(){
   alert(E.length+' Einträge in „'+name+'“ gespeichert.\n\nDatei nach OneDrive → Begehung_Tablet legen (am Laptop landet sie automatisch in „Downloads“).\nDann am Laptop auf dem Desktop „Buchhaltung aus App übernehmen“ starten.');
 }
 
+/* ================= Kalender & Fristen: alles mit Datum an einer Stelle + eigene Termine (wb_termine) ================= */
+function tmRoh(){ try{ return JSON.parse(localStorage.getItem('wb_termine')||'[]'); }catch(e){ return []; } }
+const termine = ()=>tmRoh().filter(t=>!t.geloescht);
+function setTermine(a){ localStorage.setItem('wb_termine', JSON.stringify(a)); }
+const KAL_TYP = {termin:['📅','Termin'], begehung:['📋','Begehung'], pruefung:['🧯','Prüffrist'], mangel:['⚠','Mangel-Frist'], aufgabe:['✅','Aufgabe'], rechnung:['💶','Rechnung fällig'], angebot:['📄','Angebot gültig bis']};
+function kalEintraege(){
+  const E=[], h=today();
+  termine().forEach(t=>E.push({d:t.datum, z:t.zeit||'', typ:'termin', txt:t.text, kunde:t.kunde||'', a:'tmOpen', id:t.id, ort:t.ort||''}));
+  list.filter(b=>!b.locked && b.datum && b.datum>=h).forEach(b=>E.push({d:b.datum, typ:'begehung', txt:'Begehung '+(b.anlass||''), kunde:b.kunde||'', a:'open', id:b.id}));
+  objekte.forEach(o=>{ const n=oNext(o); if(n) E.push({d:n, typ:'pruefung', txt:(ARTEN[o.art]?ARTEN[o.art].name:'Prüfung')+' '+o.nr+(o.standort?' – '+o.standort:''), kunde:o.kunde, a:'oOpenG', id:o.id}); });
+  list.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach((m,i)=>{ if(isMangel(m) && m.status!=='geprueft' && m.frist) E.push({d:m.frist, typ:'mangel', txt:'Mangel Nr. '+m.nr+': '+String(m.text||'').slice(0,80), kunde:b.kunde||'', a:'openM', id:b.id, i}); }));
+  aufgaben().filter(a=>!a.erledigt && a.faellig).forEach(a=>E.push({d:a.faellig, typ:'aufgabe', txt:a.text, kunde:a.kunde||'', a:'aufgaben'}));
+  const b=buha(); if(b){ (b.rechnungen||[]).filter(r=>reOffen(r)&&r.faellig).forEach(r=>E.push({d:r.faellig, typ:'rechnung', txt:r.nr+' · '+eur(r.betrag)+' – Zahlungseingang prüfen', kunde:r.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(r.kdnr))||{}).name||r.kunde}));
+    (b.angebote||[]).filter(g=>/versendet|offen/i.test(g.status||'')&&g.gueltig).forEach(g=>E.push({d:g.gueltig, typ:'angebot', txt:g.nr+' · '+eur(g.betrag)+' – nachfassen', kunde:g.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(g.kdnr))||{}).name||g.kunde})); }
+  E.forEach(e=>{ e.rot = e.d<h && e.typ!=='termin' && e.typ!=='begehung'; if(!e.n) e.n=e.kunde; });
+  return E.sort((x,y)=>(x.d+(x.z||'99')).localeCompare(y.d+(y.z||'99')));
+}
+let kalModus='liste', kalTyp='', kalMonat='', kalTag='';
+const WT=['So','Mo','Di','Mi','Do','Fr','Sa'], MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+function kalZeile(e){
+  const [ico,lab]=KAL_TYP[e.typ]||['•',''];
+  return `<div class="item kzeile" data-a="${e.a}" ${e.id?`data-id="${e.id}"`:''} ${e.i!=null?`data-i="${e.i}"`:''} ${e.n?`data-n="${esc(e.n)}"`:''} style="cursor:pointer">
+   <span style="font-size:22px;flex:none;width:30px;text-align:center">${ico}</span>
+   <div class="grow"><b${e.rot?' style="color:#C1272D"':''}>${esc(e.txt)}</b><br><span class="small ${e.rot?'':'muted'}" style="${e.rot?'color:#C1272D;font-weight:700':''}">${esc(lab)}${e.z?' · '+esc(e.z)+' Uhr':''}${e.kunde?' · '+esc(e.kunde):''}${e.ort?' · '+esc(e.ort):''}${e.rot?' · überfällig seit '+esc(fmtD(e.d)):''}</span></div><span class="pfeil">›</span></div>`;
+}
+const tagTitel = d=>{ const x=new Date(d+'T12:00:00'), h=today(); return (d===h?'Heute · ':d===addDays(h,1)?'Morgen · ':'')+WT[x.getDay()]+', '+fmtD(d); };
+function vKalender(){
+  const h=today(), alle=kalEintraege(), E=kalTyp?alle.filter(e=>e.typ===kalTyp):alle;
+  const ue=E.filter(e=>e.rot), bald=E.filter(e=>e.d>=h && e.d<=addDays(h,90)), spaeter=E.filter(e=>e.d>addDays(h,90));
+  const typen=Object.keys(KAL_TYP).filter(t=>alle.some(e=>e.typ===t));
+  const chips=`<div class="chips"><button class="chip${kalModus==='liste'?' on':''}" data-a="kalModus" data-v="liste">☰ Liste</button><button class="chip${kalModus==='monat'?' on':''}" data-a="kalModus" data-v="monat">▦ Monat</button><span style="width:10px"></span><button class="chip${!kalTyp?' on':''}" data-a="kalTyp" data-v="">Alles (${alle.length})</button>${typen.map(t=>`<button class="chip${kalTyp===t?' on':''}" data-a="kalTyp" data-v="${t}">${KAL_TYP[t][0]} ${KAL_TYP[t][1]} (${alle.filter(e=>e.typ===t).length})</button>`).join('')}</div>`;
+  const gruppiert=arr=>{ let out='', last=''; arr.forEach(e=>{ if(e.d!==last){ out+=`<h3 style="margin:12px 0 2px;${e.d===h?'color:#C1272D':''}">${tagTitel(e.d)}</h3>`; last=e.d; } out+=kalZeile(e); }); return out; };
+  let inhalt='';
+  if(kalModus==='monat'){
+    const m=kalMonat||h.slice(0,7), [J,M]=m.split('-').map(Number), erster=new Date(J,M-1,1), tage=new Date(J,M,0).getDate(), start=(erster.getDay()+6)%7;
+    const proTag={}; E.forEach(e=>{ if(e.d.startsWith(m)) (proTag[e.d]=proTag[e.d]||[]).push(e); });
+    let zellen=''; for(let i=0;i<start;i++) zellen+='<div></div>';
+    for(let t=1;t<=tage;t++){ const d=m+'-'+String(t).padStart(2,'0'), L=proTag[d]||[], rot=L.some(e=>e.rot);
+      zellen+=`<button class="kalTag${d===h?' heute':''}${d===kalTag?' sel':''}" data-a="kalTag" data-v="${d}"><b>${t}</b>${L.length?`<span class="kalPunkte">${L.slice(0,4).map(e=>KAL_TYP[e.typ][0]).join('')}${L.length>4?'+':''}</span>`:''}${rot?'<i class="kalRot"></i>':''}</button>`; }
+    const vor=new Date(J,M-2,1), nach=new Date(J,M,1), mk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    const tagL=kalTag&&kalTag.startsWith(m)?(proTag[kalTag]||[]):null;
+    inhalt=`<div class="card"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><button class="btn" style="width:auto;margin:0" data-a="kalMon" data-v="${mk(vor)}">‹</button><h2 style="flex:1;text-align:center;margin:0">${MON[M-1]} ${J}</h2><button class="btn" style="width:auto;margin:0" data-a="kalMon" data-v="${mk(nach)}">›</button></div>
+      <div class="kalGrid">${['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<div class="kalWt">${w}</div>`).join('')}${zellen}</div>
+      ${m!==h.slice(0,7)?`<button class="btn" style="margin-top:8px" data-a="kalMon" data-v="${h.slice(0,7)}">Heute</button>`:''}</div>
+     ${tagL?`<div class="card"><h2 style="margin-top:0">${tagTitel(kalTag)}</h2>${tagL.map(kalZeile).join('')||'<p class="muted">Nichts eingetragen.</p>'}<button class="btn" style="margin-top:8px" data-a="tmNeu" data-v="${kalTag}">＋ Termin an diesem Tag</button></div>`:'<p class="muted" style="margin:0 4px">Tag antippen, um die Einträge zu sehen.</p>'}`;
+  } else {
+    inhalt=`${ue.length?`<div class="card" style="border-left:5px solid #C1272D"><h2 style="margin-top:0;color:#C1272D">Überfällig (${ue.length})</h2>${ue.map(kalZeile).join('')}</div>`:''}
+     <div class="card"><h2 style="margin-top:0">Nächste 90 Tage (${bald.length})</h2>${gruppiert(bald)||'<p class="muted">Nichts in den nächsten 90 Tagen.</p>'}</div>
+     ${spaeter.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Später (${spaeter.length})</summary>${gruppiert(spaeter)}</details>`:''}`;
+  }
+  return bereichKopf('Kalender & Fristen','📅', `<button data-a="tmNeu">＋ Termin</button>`)+`<main>${chips}${inhalt}
+   <button class="btn" style="width:100%;margin-top:6px" data-a="kalIcs">📲 In Handy-/Outlook-Kalender übernehmen (.ics)</button>
+   <p class="small muted" style="margin:8px 4px">Hier landet automatisch alles mit Datum: Prüffristen der Prüfobjekte, Mangel-Fristen, Aufgaben, geplante Begehungen, fällige Rechnungen und Angebote. Eigene Termine mit „＋ Termin“. Eintrag antippen öffnet ihn.</p></main>`;
+}
+let tmEdit=null, tmZurueck='kalender';
+function tmNeu(datum, kunde){ tmEdit={id:uid(), neu:true, datum:datum||today(), zeit:'', text:'', kunde:kunde||'', ort:'', notiz:''}; tmZurueck=view; view='termin'; render(); window.scrollTo(0,0); }
+function tmOeffnen(id){ const t=termine().find(x=>x.id===id); if(!t) return; tmEdit=JSON.parse(JSON.stringify(t)); tmZurueck=view; view='termin'; render(); window.scrollTo(0,0); }
+function vTermin(){
+  const t=tmEdit, inp=(f,ph,type,extra)=>`<input type="${type||'text'}" data-tm="${f}" value="${esc(t[f]||'')}" placeholder="${esc(ph||'')}" ${extra||''}>`;
+  return `<div class="bar"><button data-a="tmAbbr">← Zurück</button><h1>📅 ${t.neu?'Neuer Termin':'Termin'}</h1></div><main><div class="card">
+   <label class="f"><span>Was? *</span>${inp('text','z. B. Übergabe Brandschutzordner')}</label>
+   <div class="row2"><label class="f"><span>Datum *</span>${inp('datum','','date')}</label><label class="f"><span>Uhrzeit (optional)</span>${inp('zeit','','time')}</label></div>
+   <div class="row2"><label class="f"><span>Kunde (optional)</span><select data-tm="kunde"><option value="">– kein Kunde –</option>${alleKunden().map(k=>`<option ${kKey(k.name)===kKey(t.kunde)?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label><label class="f"><span>Ort (optional)</span>${inp('ort')}</label></div>
+   <label class="f"><span>Notiz</span><textarea data-tm="notiz" rows="3">${esc(t.notiz||'')}</textarea></label></div>
+   <button class="btn main big" data-a="tmSave">💾 Speichern</button>
+   ${!t.neu?`<div class="btns"><button class="btn" style="flex:1" data-a="tmIcs">📲 In Handy-Kalender</button>${t.kunde?`<button class="btn" style="flex:1" data-a="kunde" data-n="${esc(t.kunde)}">👥 Zum Kunden</button>`:''}</div><button class="btn" style="width:100%;margin-top:8px" data-a="tmDel">🗑 Termin löschen</button>`:''}</main>`;
+}
+function tmSpeichern(){ const t=tmEdit; if(!String(t.text).trim()||!t.datum){ alert('Bitte „Was?“ und das Datum eintragen.'); return; } const neu=t.neu; delete t.neu; t.geaendert=nowIso(); setTermine(tmRoh().filter(x=>x.id!==t.id).concat([t])); tmEdit=null; toast(neu?'Termin gespeichert ✓':'Gespeichert ✓'); view=tmZurueck==='termin'?'kalender':tmZurueck||'kalender'; render(); }
+/* .ics (iCalendar) – lässt sich in Google-, Samsung- und Outlook-Kalender öffnen */
+function icsText(E){
+  const z=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n'), d8=d=>d.replace(/-/g,''), st=nowIso().replace(/[-: ]/g,'').slice(0,12)+'00';
+  const ev=E.map(e=>{ const [ico,lab]=KAL_TYP[e.typ]||['','']; let zeit;
+    if(e.z){ const s=d8(e.d)+'T'+e.z.replace(':','')+'00', ende=new Date(e.d+'T'+e.z+':00'); ende.setHours(ende.getHours()+1); const p=n=>String(n).padStart(2,'0'); zeit=`DTSTART:${s}\r\nDTEND:${ende.getFullYear()}${p(ende.getMonth()+1)}${p(ende.getDate())}T${p(ende.getHours())}${p(ende.getMinutes())}00`; }
+    else zeit=`DTSTART;VALUE=DATE:${d8(e.d)}\r\nDTEND;VALUE=DATE:${d8(addDays(e.d,1))}`;
+    return `BEGIN:VEVENT\r\nUID:${(e.id||'x')+'-'+e.typ+'-'+d8(e.d)+(e.i!=null?'-'+e.i:'')}@weinand-begehung\r\nDTSTAMP:${st}\r\n${zeit}\r\nSUMMARY:${z((e.typ==='termin'?'':lab+': ')+e.txt+(e.kunde?' ('+e.kunde+')':''))}\r\n${e.ort?'LOCATION:'+z(e.ort)+'\r\n':''}${e.notiz?'DESCRIPTION:'+z(e.notiz)+'\r\n':''}END:VEVENT`; });
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//${FIRMA}//Begehungs-App//DE\r\nCALSCALE:GREGORIAN\r\n${ev.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
+}
+function icsLaden(name, E){ const blob=new Blob([icsText(E)],{type:'text/calendar;charset=utf-8'}), l=document.createElement('a'); l.href=URL.createObjectURL(blob); l.download=name; document.body.appendChild(l); l.click(); setTimeout(()=>{URL.revokeObjectURL(l.href); l.remove();},1500); }
+
 /* ================= Material & Lager: Bestand, Preise, Artikelnummern, Bestellen =================
    wb_lager = Artikel (Bestand steht im Artikel), wb_lagerbew = Bewegungen (Zugang/Abgang/Inventur), wb_lieferanten = Mail/Shop je Lieferant.
    Bestellen bereitet nur vor (Liste kopieren / E-Mail-Entwurf / Shop-Link) – abschicken macht Guido selbst. */
@@ -2521,6 +2611,18 @@ document.addEventListener('click', async e=>{
     case 'kSchnellOk': await kundeSchnellSpeichern(b.dataset.beg==='1'); break;
     case 'aufgaben': view='aufgaben'; render(); window.scrollTo(0,0); break;
     case 'objAlle': view='objAlle'; render(); window.scrollTo(0,0); break;
+    case 'kalender': tmEdit=null; view='kalender'; render(); window.scrollTo(0,0); break;
+    case 'kalModus': kalModus=b.dataset.v; render(true); break;
+    case 'kalTyp': kalTyp=b.dataset.v; render(true); break;
+    case 'kalMon': kalMonat=b.dataset.v; render(true); break;
+    case 'kalTag': kalTag=b.dataset.v; render(true); setTimeout(()=>{ const c=document.querySelectorAll('main .card')[1]; if(c) c.scrollIntoView({behavior:'smooth',block:'nearest'}); },50); break;
+    case 'kalIcs': { const h=today(), E=kalEintraege().filter(e=>e.d>=h || e.rot); if(!E.length){ alert('Keine Einträge.'); break; } icsLaden('Fristen_WEINAND_'+h+'.ics', E.map(e=>e.rot?Object.assign({},e,{d:h, txt:'ÜBERFÄLLIG: '+e.txt}):e)); toast('Kalenderdatei gespeichert – öffnen, dann „Importieren“ bzw. „Hinzufügen“',5000); break; }
+    case 'tmNeu': tmNeu(b.dataset.v||'', b.dataset.n||''); break;
+    case 'tmOpen': tmOeffnen(b.dataset.id); break;
+    case 'tmAbbr': tmEdit=null; view=tmZurueck==='termin'?'kalender':(tmZurueck||'kalender'); render(); break;
+    case 'tmSave': tmSpeichern(); break;
+    case 'tmDel': { if(!confirm('Termin löschen?')) break; const id=tmEdit.id; setTermine(tmRoh().filter(x=>x.id!==id).concat([{id, geloescht:true, geaendert:nowIso()}])); tmEdit=null; view='kalender'; render(); toast('Gelöscht'); break; }
+    case 'tmIcs': { const t=tmEdit; icsLaden('Termin_'+t.datum+'.ics', [{d:t.datum, z:t.zeit, typ:'termin', txt:t.text, kunde:t.kunde, ort:t.ort, notiz:t.notiz, id:t.id}]); toast('Kalenderdatei gespeichert – öffnen zum Übernehmen',4000); break; }
     case 'lager': lgEdit=null; lgBestell=null; view='lager'; render(); window.scrollTo(0,0); break;
     case 'lgF': lgFilter=b.dataset.v; render(true); break;
     case 'lgNeu': lgNeuArtikel(); break;
@@ -2735,6 +2837,7 @@ document.addEventListener('input', e=>{
   if(view==='objekt' && curObj && (t.dataset.of||t.dataset.od||t.dataset.pr||t.dataset.pm||t.dataset.pn)){ objInput(t); return; }
   if(view==='kundeSchnell' && kEdit){ kEditInput(t); return; }
   if(view==='abr' && abrEdit){ abrInput(t); return; }
+  if(view==='termin' && tmEdit && t.dataset.tm){ tmEdit[t.dataset.tm]=t.value; return; }
   if(view==='lgArt' && lgEdit && t.dataset.lg){ lgEdit[t.dataset.lg]=t.value; if(t.tagName==='SELECT') render(true); return; }
   if(view==='lgEntn' && lgEntn && t.dataset.le){ lgEntn[t.dataset.le]=t.type==='checkbox'?t.checked:t.value; if(t.dataset.le==='artId'){ const a=lager().find(x=>x.id===t.value); lgEntn.abrechnen=!!(a&&(a.vk!==''||a.lvnr)); } if(t.tagName==='SELECT'||t.type==='checkbox'||t.dataset.le==='menge'){ const p=t.selectionStart; render(true); if(t.dataset.le==='menge'){ const m=document.querySelector('[data-le="menge"]'); if(m){ m.focus(); try{ m.setSelectionRange(p,p); }catch(e){} } } } return; }
   if(view==='lgBestellen' && lgBestell){ if(t.dataset.lgb){ lgBestell[t.dataset.lgb]=zahl(t.value); const a=lager().find(x=>x.id===t.dataset.lgb); if(a) lgSumNeu(a.lieferant||'ohne Lieferant'); return; } if(t.dataset.lgmail){ const o=liefRoh(); o[t.dataset.lgmail]=Object.assign(o[t.dataset.lgmail]||{}, {mail:t.value.trim()}); setLief(o); return; } if(t.id==='lgDazu' && t.value){ const a=lager().find(x=>x.id===t.value); lgBestell[t.value]=zahl(a&&a.bestellMenge)||1; render(true); return; } }
