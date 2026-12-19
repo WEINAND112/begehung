@@ -85,11 +85,20 @@ canvas.sig{width:100%;height:170px;border:2px dashed #aaa;border-radius:10px;bac
 .kalWt{text-align:center;font-size:13px;color:#777;font-weight:700}
 .kalTag{position:relative;min-height:56px;border:1px solid #ddd;border-radius:6px;background:#fff;padding:3px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font:inherit}
 .kalTag b{font-size:15px}.kalTag.heute{border:2px solid #C1272D}.kalTag.heute b{color:#C1272D}.kalTag.sel{background:#fdecec}
+.kachel.kBreit{grid-column:1/-1}
+.report.zert{text-align:center;break-after:page;page-break-after:always}.report.zert table,.report.zert ul{text-align:left;margin-left:auto;margin-right:auto;max-width:560px}
+.zTitel{font-size:30px;letter-spacing:.08em;color:#C1272D;margin:26px 0 4px}.zUnter{font-weight:700;font-size:14px;margin-bottom:22px}.zText{font-size:15px}.zName{font-size:28px;font-weight:700;margin:10px 0 12px;border-bottom:1.5px solid #C1272D;display:inline-block;padding:0 30px 4px}
+.zListe{font-size:13px;padding-left:22px}.report table.tnL td{height:26px}
+.report.beleg{position:relative}.wmEntwurf{position:absolute;top:38%;left:0;right:0;text-align:center;font-size:90px;font-weight:700;color:rgba(193,39,45,.13);transform:rotate(-22deg);pointer-events:none}
+.blKopf{display:flex;justify-content:space-between;gap:20px;margin:18px 0 22px}.blAdr{font-size:14px;line-height:1.45;min-height:90px}.blInfo td{padding:1px 0 1px 10px;font-size:12px;border:0}.blBetreff{font-size:17px;margin:6px 0 10px}
+.blPos{width:100%;border-collapse:collapse;margin:8px 0}.blPos th{background:#C1272D;color:#fff;padding:5px;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.blPos td{border-bottom:1px solid #ddd;padding:6px 5px;vertical-align:top}.blPos .c{text-align:center}.blPos .r,.blPos th.r{text-align:right;white-space:nowrap}
+.blSumme td{font-weight:700;font-size:14px;border-top:2px solid #C1272D;border-bottom:0}.blZahl{display:flex;justify-content:space-between;align-items:center;gap:16px;border:1px solid #ddd;padding:10px;margin:10px 0}
+.dsT{width:100%;border-collapse:collapse}.dsT td{border-bottom:1px solid #eee;padding:6px 6px 6px 0;vertical-align:top}
 .kalPunkte{font-size:11px;line-height:1.2;letter-spacing:-1px}
 .kalRot{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#C1272D}
 .lgBild{flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;border-radius:6px;overflow:hidden;padding:2px;box-sizing:border-box}
 .lgBild img{max-width:100%;max-height:100%;object-fit:contain}
-@media (min-width:900px){ .kacheln{grid-template-columns:repeat(3,1fr)} }
+@media (min-width:900px){ .kacheln{grid-template-columns:repeat(3,1fr)} .kachel.kBreit{grid-column:auto} }
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .chip{border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
 .chip.on{background:#C1272D;border-color:#C1272D;color:#fff;font-weight:700}
@@ -184,11 +193,11 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <div id="toast"></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
-<input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
+<input type="file" id="kdokIn" accept="application/pdf,image/*,.docx,.xlsx,.doc,.xls,.txt" multiple hidden><input type="file" id="impIn" accept=".json,.txt,application/json,application/octet-stream,text/plain" hidden><input type="file" id="impAny" hidden>
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.6';
+const APPVER = '4.0';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -452,6 +461,16 @@ function render(keepScroll){
   else if(view==='lager') app.innerHTML = vLager();
   else if(view==='kalender') app.innerHTML = vKalender();
   else if(view==='termin' && tmEdit) app.innerHTML = vTermin();
+  else if(view==='zeiten') app.innerHTML = vZeiten();
+  else if(view==='zeit' && zEdit) app.innerHTML = vZeit();
+  else if(view==='schulungen') app.innerHTML = vSchulungen();
+  else if(view==='schulung' && schEdit) app.innerHTML = vSchulung();
+  else if(view==='schDruck' && schEdit) app.innerHTML = vSchDruck();
+  else if(view==='belege') app.innerHTML = vBelege();
+  else if(view==='beleg' && belEdit) app.innerHTML = vBeleg();
+  else if(view==='belegDruck' && belEdit) app.innerHTML = vBelegDruck();
+  else if(view==='datenschutz') app.innerHTML = vDatenschutz();
+  else if(view==='dsDruck') app.innerHTML = vDsDruck();
   else if(view==='lgArt' && lgEdit) app.innerHTML = vLgArt();
   else if(view==='lgBestellen' && lgBestell) app.innerHTML = vLgBestellen();
   else if(view==='lgEntn' && lgEntn) app.innerHTML = vLgEntn();
@@ -502,7 +521,8 @@ function vStart(){
   return `<div class="bar barStart"><div class="brandbox"><img src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div><h1 class="sr">WEINAND-Brandschutzschulungen</h1><button data-a="scan">📷 QR</button></div>
   <main>
    ${memMode?'<div class="errbox"><b>Achtung:</b> Dieser Browser erlaubt hier kein dauerhaftes Speichern. Alles geht beim Schließen verloren! Bitte die App in Chrome öffnen oder am Ende unbedingt „Sicherung speichern“.</div>':''}
-   ${ungesichert?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
+   ${zeitBanner()}
+   ${ungesichert && !(autoSichMoeglich() && localStorage.getItem('wb_sichOrdner') && sichStatus!=='frei')?`<div class="errbox" style="cursor:pointer" data-a="exportAll"><b>${ungesichert} Begehung${ungesichert>1?'en':''} nicht gesichert.</b> Hier tippen zum Sichern.</div>`:''}
    <input type="text" id="gsuch" placeholder="🔍 Kunde oder Prüfobjekt suchen (Name, Kd-Nr., Tür-Nr. …)" style="margin:4px 0 12px;font-size:17px;padding:12px" autocomplete="off">
    <div id="gsErg" class="card" style="display:none;padding:6px 12px">${such}<p class="muted" id="gsLeer" style="display:none">Nichts gefunden.</p></div>
    <div class="kacheln" id="kacheln">
@@ -512,12 +532,16 @@ function vStart(){
     ${kachel('liste','📋','Begehungen', `${list.length} gesamt${entw?' · '+entw+' in Arbeit':''}`)}
     ${(()=>{ const L=lager(), nb=lgNachbestellen().length, be=L.filter(a=>a.bestellt).length; return kachel('lager','📦','Material & Lager', `${L.length} Artikel${nb?' · <b>'+nb+' nachbestellen</b>':''}${be?' · '+be+' bestellt':''}`, nb); })()}
     ${(()=>{ const E=kalEintraege(), h=today(), ue=E.filter(e=>e.rot).length, wo=E.filter(e=>e.d>=h&&e.d<=addDays(h,7)).length, heute=E.filter(e=>e.d===h).length; return kachel('kalender','📅','Kalender & Fristen', [ue?'<b>'+ue+' überfällig</b>':'', heute?heute+' heute':'', wo+' in 7 Tagen'].filter(Boolean).join(' · '), ue); })()}
+    ${(()=>{ const S=schulungen(), g=S.filter(s=>s.status!=='durchgefuehrt').length, w=S.filter(s=>{ const d=schNaechste(s); return d && d<=addDays(today(),60); }).length; return kachel('schulungen','🎓','Schulungen', S.length?[g?g+' geplant':'', w?'<b>'+w+' Wiederholung fällig</b>':''].filter(Boolean).join(' · ')||S.length+' durchgeführt':'noch keine', w); })()}
+    ${(()=>{ const E=belege().filter(x=>x.status!=='fertig').length, b=buha(), o=b?(b.rechnungen||[]).filter(reOffen):[], ue=o.filter(reUeber).length; return kachel('belege','💶','Rechnungen & Angebote', [o.length?o.length+' Rg. offen':'', ue?'<b>'+ue+' überfällig</b>':'', E?E+' Entwurf'+(E>1?'e':''):''].filter(Boolean).join(' · ')||'neu schreiben', ue); })()}
+    ${(()=>{ const l=zeitLaeuft(), m=zOffen().reduce((s,z)=>s+zMin(z),0); return kachel('zeiten','⏱','Zeiterfassung', l?'<b>läuft: '+esc(l.kunde)+'</b>':(m?hm(m)+' Std. nicht abgerechnet':'Start / Stopp je Kunde')).replace('class="kachel"','class="kachel kBreit"'); })()}
    </div>
    <div class="btns" style="margin-top:14px"><button class="btn" style="flex:1" data-a="exportAll">💾 Sichern</button><button class="btn" style="flex:1" data-a="import">📂 Laden</button></div>
+   ${sichZeile()}
    ${kundenOffen().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="kSenden">📤 ${kundenOffen().length} geänderte Kunden an Laptop senden (für Excel-Kundenakte)</button>`:''}
-   ${abrUngesendet().length?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 ${abrUngesendet().length} Leistungen/Fahrten an Buchhaltung senden</button>`:''}
+   ${buhaZuSenden()?`<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 ${buhaZuSenden()} Einträge an Buchhaltung senden</button>`:''}
    <p class="small muted" style="margin:6px 4px 0">Datei beim Laden ausgegraut? <a href="#" data-a="importAny" style="color:#C1272D">Alle Dateien zeigen</a></p>
-   <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER}</p>
+   <p class="muted" style="margin:14px 4px">Kundenliste: ${kundenListe().length?kundenListe().length+' Kunden'+(kundenStand()?' · Stand '+esc(kundenStand()):''):'noch nicht geladen'} · <span id="usage"></span> · App-Version ${APPVER} · <a href="#" data-a="datenschutz" style="color:#C1272D">🔒 Datenschutz & Löschfristen</a></p>
   </main>`;
 }
 /* Kopf der Bereichsseiten: Zurück + Logo mit Claim + Seitentitel */
@@ -541,9 +565,12 @@ function autoAufgaben(){
   const b=buha();
   if(b){ (b.rechnungen||[]).filter(reUeber).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:true, a:'kunde', n:k?k.name:x.kunde, txt:`Rechnung ${x.nr} (${x.kunde}, ${eur(x.betrag)}) seit ${fmtD(x.faellig)} fällig – Zahlung prüfen / mahnen`}); });
     (b.angebote||[]).filter(agNachfassen).forEach(x=>{ const k=alleKunden().find(z=>String(z.kdnr)===String(x.kdnr)); r.push({rot:false, a:'kunde', n:k?k.name:x.kunde, txt:`Angebot ${x.nr} (${x.kunde}, ${eur(x.betrag)}) – Gültigkeit abgelaufen ${fmtD(x.gueltig)}, nachfassen`}); }); }
-  termine().filter(x=>x.datum===today()||x.datum===addDays(today(),1)).forEach(x=>r.push({rot:false, a:'kalender', txt:(x.datum===today()?'Heute':'Morgen')+(x.zeit?' '+x.zeit+' Uhr':'')+': '+x.text+(x.kunde?' ('+x.kunde+')':'')}));
+  termine().forEach(x=>terminTermine(x).filter(d=>d===today()||d===addDays(today(),1)).forEach(d=>r.push({rot:false, a:'kalender', txt:(d===today()?'Heute':'Morgen')+(x.zeit?' '+x.zeit+' Uhr':'')+': '+x.text+(x.kunde?' ('+x.kunde+')':'')})));
+  schulungen().forEach(s=>{ const d=schNaechste(s); if(s.status!=='durchgefuehrt' && s.datum && s.datum<today()) r.push({rot:true, a:'schOpen', id:s.id, txt:`${schArt(s).name} ${s.kunde} vom ${fmtD(s.datum)}: als durchgeführt markieren`}); else if(d && d<=addDays(today(),60)) r.push({rot:d<today(), a:'schOpen', id:s.id, txt:`${s.kunde}: Wiederholung ${schArt(s).name} fällig ${fmtD(d)} – Termin anbieten`}); });
+  { const m=zOffen().reduce((s,z)=>s+zMin(z),0); if(m>=60) r.push({rot:false, a:'zeiten', txt:`${hm(m)} Std. erfasste Zeit noch nicht abgerechnet`}); }
+  if(!(autoSichMoeglich() && localStorage.getItem('wb_sichOrdner')) && tageSeit(localStorage.getItem('wb_letzteSicherung'))>3) r.push({rot:true, a:'exportAll', txt:'Datensicherung: seit über 3 Tagen keine Gesamtsicherung – „💾 Sichern“'});
   { const nb=lgNachbestellen().length; if(nb) r.push({rot:false, a:'lager', txt:`Material: ${nb} Artikel nachbestellen`}); }
-  if(abrUngesendet().length) r.push({rot:false, a:'buhaSenden', txt:`${abrUngesendet().length} Leistungen/Fahrten an die Buchhaltung senden`});
+  if(buhaZuSenden()) r.push({rot:false, a:'buhaSenden', txt:`${buhaZuSenden()} Einträge an die Buchhaltung senden`});
   return r.sort((x,y)=>(y.rot?1:0)-(x.rot?1:0));
 }
 let aufKunde='';
@@ -647,6 +674,10 @@ function vKunde(){
     <button class="btn" data-a="kArt" data-art="loescher">🧯 Feuerlöscher (${objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').length})</button>
     <button class="btn" data-a="kObjAlle">🗂 Prüfobjekte</button>
     <button class="btn" data-a="tmNeu" data-n="${esc(name)}">📅 Termin</button>
+    ${(()=>{ const l=zeitLaeuft(); return l&&kKey(l.kunde)===kKey(name)?`<button class="btn" style="border-color:#1d7a34;color:#1d7a34" data-a="zStopp">⏹ Zeit stoppen (<span class="zUhr">${hm(zMin(l))}</span>)</button>`:`<button class="btn" data-a="zStartK" data-n="${esc(name)}">⏱ Zeit starten</button>`; })()}
+    <button class="btn" data-a="belNeuReK" data-n="${esc(name)}">🧾 Rechnung</button>
+    <button class="btn" data-a="schNeuK" data-n="${esc(name)}">🎓 Schulung</button>
+    <button class="btn" data-a="kDokSprung">📁 Dokumente</button>
     <button class="btn" data-a="kAbrSprung">💶 Abrechnung${(()=>{ const R=rechnungenVon(k.kdnr).filter(reOffen).length, E=abrOffen().filter(a=>kKey(a.kunde)===kKey(name)).length; return (R||E)?' ('+[R?R+' Rg. offen':'',E?E+' erfasst':''].filter(Boolean).join(', ')+')':''; })()}</button>
     <button class="btn" data-a="scan">📷 QR scannen</button>
    </div>
@@ -661,7 +692,10 @@ function vKunde(){
     <label class="f" style="margin-top:10px"><span>＋ Neues Prüfobjekt anlegen</span><select id="oart"><option value="">– Art wählen –</option>${Object.entries(ARTEN).map(([a,A])=>`<option value="${a}">${esc(A.name)}</option>`).join('')}</select></label>
     ${I.O.length?`<div class="btns"><button class="btn" style="flex:1" data-a="etiketten">🏷 QR-Etiketten</button><button class="btn" style="flex:1" data-a="oliste">🖨 Prüfliste</button></div>`:''}</div>
    ${vKPlaeneListe()}
+   ${vKundeSchulungen(name)}
+   ${vKundeZeiten(name)}
    ${vKundeAbrechnung(name)}
+   ${vKundeDoks(name)}
   </main>`;
 }
 function vOffenSeite(){
@@ -1059,8 +1093,17 @@ function mailKunde(){
    `\nBitte prüfen Sie den Bericht und veranlassen Sie die Maßnahmen fristgerecht.\n\nMit freundlichen Grüßen\n${cur.durch}\n${FIRMA}`;
   location.href = 'mailto:'+encodeURIComponent(cur.emailKunde||'')+'?subject='+encodeURIComponent('Begehungsbericht Brandschutz '+fmtD(cur.datum)+' – '+cur.kunde)+'&body='+encodeURIComponent(body);
 }
+function druckInfo(){
+  if(view==='schDruck' && schEdit) return {name:(schDruckModus==='zert'?'Zertifikate_':'Teilnehmerliste_')+schArt(schEdit).name+'_'+schEdit.kunde+'_'+(schEdit.datum||''), fuss:FIRMA+' · '+schEdit.kunde, ohneSeite:schDruckModus==='zert'};
+  if(view==='belegDruck' && belEdit) return {name:(belEdit.nr||'Entwurf_'+BEL[belEdit.typ].name)+'_'+belEdit.kunde, fuss:FIRMA+' · '+(belEdit.nr||'Entwurf'), ohneSeite:false};
+  if(view==='dsDruck') return {name:'Verarbeitungsverzeichnis_WEINAND_'+today(), fuss:FIRMA+' · Verzeichnis von Verarbeitungstätigkeiten'};
+  return null;
+}
 function doPrint(){
   const old = document.title;
+  const di = druckInfo();
+  if(di){ $('#pageFoot').textContent = `@page{@bottom-left{content:"${di.fuss.replace(/"/g,'')}";font-size:8pt;color:#70665C;font-family:Arial}${di.ohneSeite?'@bottom-right{content:none}':''}}`;
+    document.title = di.name.replace(/[^\wäöüÄÖÜß.-]+/g,'_'); const r=()=>{ document.title=old; window.removeEventListener('afterprint', r); }; window.addEventListener('afterprint', r); window.print(); setTimeout(r, 4000); return; }
   const isM = view==='mblatt';
   const objV = ['prdruck','oliste','etiketten'].includes(view);
   const name = objV ? ((view==='prdruck'?'Pruefprotokoll_'+(curObj?curObj.nr+'_'+curObj.historie[prDruck].datum:''):view==='oliste'?'Pruefliste_'+today():'QR-Etiketten')+'_'+selKunde).replace(/[^\wäöüÄÖÜß.-]+/g,'_')
@@ -1273,20 +1316,13 @@ async function askPw(){
   return pwDialog('Sicherung mit Passwort?','Empfohlen – schützt die Kundendaten. <b>Passwort gut merken:</b> ohne Passwort lässt sich die Datei nicht mehr öffnen.', true);
 }
 async function exportAll(){
-  await flushSave();
-  const all = (await dbAll('begehungen')).map(migrate);
-  const fotos = {}; try{ objekte = await dbAll('objekte'); }catch(e){}
-  const kpa = kpAlle(); for(const k of Object.keys(kpa)) if(k!=='_geaendert') for(const p of (kpa[k]||[])){ const f = await dbGet('fotos',p.id); if(f) fotos[p.id]=f.data; }
-  for(const b of all) for(const id of fids(b)){ const f = await dbGet('fotos',id); if(f) fotos[id]=f.data; }
-  for(const a of lager()) if(a.foto){ const f = await dbGet('fotos',a.foto); if(f) fotos[a.foto]=f.data; }
+  const {all, fotos, payload} = await sicherungsDaten();
   const pw = await askPw(); if(pw===null) return;
-  const now = Date.now(); all.forEach(b=>{ b.lastExport = now; });
-  const payload = JSON.stringify({app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh()});
-  const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(payload,pw))}) : payload;
-  download(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
-  for(const b of all){ try{ await dbPut('begehungen', b); }catch(e){} }
-  list = all; render();
-  toast(all.length+' Begehungen mit '+Object.keys(fotos).length+' Fotos gesichert'+(pw?' (verschlüsselt)':'')+' – Datei in OneDrive ablegen', 5000);
+  const s = JSON.stringify(payload);
+  const out = pw ? JSON.stringify({app:'weinand-begehung', enc:true, v:2, multi:true, ...(await encryptStr(s,pw))}) : s;
+  await teilenOderLaden(('Alle_Begehungen_'+today()).replace(/[^\w.-]+/g,'_')+'.json', out);
+  await gesichertMarkieren(all); render(true);
+  toast('Alles gesichert: '+all.length+' Begehungen, '+Object.keys(fotos).length+' Fotos und Dateien'+(pw?' (verschlüsselt)':'')+' – Datei in OneDrive ablegen', 5000);
 }
 async function importMulti(o){
   const arr = (o.begehungen||[]).filter(validShape); const fotos = o.fotos||{};
@@ -1298,6 +1334,8 @@ async function importMulti(o){
   if(Array.isArray(o.abrechnung)){ const a=abrRoh(); o.abrechnung.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setAbr(a); }
   if(Array.isArray(o.lager)){ for(const e of o.lager) if(e&&e.foto&&fotos[e.foto]) await dbPut('fotos',{id:e.foto,data:fotos[e.foto]}); const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
   if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setTermine(a); }
+  if(Array.isArray(o.kdoks)) for(const d of o.kdoks) if(d&&d.id&&fotos[d.id]&&!(await dbGet('fotos',d.id))) await dbPut('fotos',{id:d.id,data:fotos[d.id]});
+  aufN += lsMerge('wb_zeiten', o.zeiten) + lsMerge('wb_schulungen', o.schulungen) + lsMerge('wb_belege', o.belege) + lsMerge('wb_kdoks', o.kdoks);
   if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
   if(o.lieferanten && typeof o.lieferanten==='object') setLief(Object.assign({}, o.lieferanten, liefRoh()));
   let objN=0; for(const ob of (o.objekte||[])){ if(!ob||!ob.id) continue; const ex=await dbGet('objekte',ob.id); if(!ex || (ex.updated||0)<(ob.updated||0)){ await dbPut('objekte',ob); objN++; } } try{ objekte=await dbAll('objekte'); }catch(e){}
@@ -1848,7 +1886,8 @@ async function importKundendaten(o, leise){
       }
     }
     if(o.buha) buhaUebernehmen(o.buha);
-    const tdN = aufgabenAusListen(o.aufgaben);
+    const tdN = aufgabenAusListen(o.aufgaben) + schulungenAusListen(o.schulungen);
+    if((o.akten||[]).some(a=>a.dokumente)) kdokListeSetzen(o.akten);
     let tmN=0; if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(x=>{ if(!x||!x.id) return; const i=a.findIndex(z=>z.id===x.id); if(i<0){ a.push(Object.assign({}, x, {geaendert:nowIso()})); tmN++; } else if(!a[i].geloescht){ const v=JSON.stringify([a[i].zeit,a[i].kunde,a[i].ort,a[i].notiz]); Object.assign(a[i], x); if(v!==JSON.stringify([x.zeit,x.kunde,x.ort,x.notiz])){ a[i].geaendert=nowIso(); tmN++; } } }); setTermine(a); }
     render(true);
     const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(o.buha?'\n• Buchhaltung: '+(o.buha.rechnungen||[]).length+' Rechnungen, '+(o.buha.angebote||[]).length+' Angebote, '+(o.buha.lv||[]).length+' Leistungen (Stand '+o.buha.stand+')':'')+(Array.isArray(o.termine)&&o.termine.length?'\n• Termine: '+o.termine.length+' aus Termine_WBS.xlsx ('+tmN+' neu/geändert) → Kalender':'')+(Array.isArray(o.aufgaben)?'\n• To-do-Listen: '+o.aufgaben.filter(x=>!/erledigt|entf(a|ä)llt/i.test(x.status||'')).length+' offene Punkte ('+tdN+' neu/geändert) → WBS-Aufgaben':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
@@ -1899,7 +1938,8 @@ function angeboteVon(kdnr){ const b=buha(); return b&&kdnr?(b.angebote||[]).filt
 const abrOffen = ()=>abrechnung().filter(a=>!a.uebernommen);
 const abrUngesendet = ()=>abrechnung().filter(a=>!a.uebernommen && !a.gesendet);
 const abrSumme = a=>a.typ==='fahrt' ? 0 : zahl(a.menge)*zahl(a.preis);
-function abrStatus(a){ return a.uebernommen ? (a.buhaStatus||'in Buchhaltung') : a.gesendet ? 'gesendet '+fmtD(a.gesendet.slice(0,10))+' – am Laptop übernehmen' : 'noch nicht gesendet'; }
+function abrStatus(a){ return (a.beleg?'abgerechnet '+a.beleg+' · ':'') + abrStatus0(a); }
+function abrStatus0(a){ return a.uebernommen ? (a.buhaStatus||'in Buchhaltung') : a.gesendet ? 'gesendet '+fmtD(a.gesendet.slice(0,10))+' – am Laptop übernehmen' : 'noch nicht gesendet'; }
 function abrZeile(a, mitKunde){
   const t = a.typ==='fahrt' ? `🚗 <b>${esc(a.startort||'')} → ${esc(a.zielort||'')}</b> · ${esc(zahlTxt(a.km))} km<br><span class="small muted">${esc(fmtD(a.datum))}${a.zweck?' · '+esc(a.zweck):''}`
     : `🧾 <b>${esc(a.name||a.text||'Leistung')}</b> · ${esc(zahlTxt(a.menge))} ${esc(a.einheit||'')} × ${eur(a.preis)} = <b>${eur(abrSumme(a))}</b><br><span class="small muted">${esc(fmtD(a.datum))}${a.artnr&&a.artnr!=='_frei'?' · '+esc(a.artnr):''}`;
@@ -1911,7 +1951,10 @@ function vKundeAbrechnung(name){
   const offen=A.filter(a=>!a.uebernommen), fertig=A.filter(a=>a.uebernommen);
   return `<div class="card" id="kAbr"><h2 style="margin-top:0">💶 Abrechnung & Buchhaltung</h2>
    <div class="btns"><button class="btn main" style="flex:1" data-a="abrNeu" data-t="leistung" data-n="${esc(name)}">＋ Leistung</button><button class="btn main" style="flex:1" data-a="abrNeu" data-t="fahrt" data-n="${esc(name)}">🚗 Fahrt</button><button class="btn main" style="flex:1" data-a="lgEntnK" data-n="${esc(name)}">📦 Material</button></div>
-   ${offen.length?`<h3 style="margin:12px 0 4px">Erfasst, noch nicht in der Buchhaltung (${offen.length})</h3>${offen.map(a=>abrZeile(a)).join('')}${abrUngesendet().length?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden (${abrUngesendet().length})</button>`:''}`:''}
+   <div class="btns"><button class="btn" style="flex:1" data-a="belNeuReK" data-n="${esc(name)}">🧾 Rechnung schreiben</button><button class="btn" style="flex:1" data-a="belNeuAgK" data-n="${esc(name)}">📄 Angebot schreiben</button></div>
+   ${offen.length?`<h3 style="margin:12px 0 4px">Erfasst, noch nicht in der Buchhaltung (${offen.length})</h3>${offen.map(a=>abrZeile(a)).join('')}`:''}
+   ${buhaZuSenden()?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden (${buhaZuSenden()})</button>`:''}
+   ${(()=>{ const BL=belege().filter(x=>kKey(x.kunde)===kKey(name)).sort((a,c)=>(c.datum||'').localeCompare(a.datum||'')); return BL.length?`<h3 style="margin:14px 0 4px">In der App geschrieben</h3>${BL.map(x=>`<div class="item kzeile" data-a="belOpen" data-id="${x.id}"><div class="grow">${BEL[x.typ].ico} <b>${esc(x.nr||'Entwurf')}</b> · ${esc(fmtD(x.datum))} · <b>${eur(belSumme(x))}</b><br><span class="small muted">${BEL[x.typ].name}${x.status==='fertig'?(x.gesendet?' · an Buchhaltung gesendet':' · noch nicht an Buchhaltung gesendet'):' · Entwurf'}</span></div><span class="pfeil">›</span></div>`).join('')}`:''; })()}
    <h3 style="margin:14px 0 4px">Rechnungen</h3>
    ${R.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(fmtD(r.datum))} · <b>${eur(r.betrag)}</b><br><span class="small" style="color:${reUeber(r)?'#C1272D;font-weight:700':reOffen(r)?'#e07000':'#1d7a34'}">${esc(r.status||'')}${reOffen(r)&&r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}${reUeber(r)?' – überfällig':''}${r.bezahlt?' · bezahlt '+esc(fmtD(r.bezahlt)):''}</span></div></div>`).join('')||(EW.length?'':`<p class="muted">${b?'Keine Rechnungen im Rechnungsjournal.':'Noch keine Daten aus der Buchhaltung.'}</p>`)}
    ${EW.length?`<p class="small muted" style="margin:8px 2px 2px"><b>Im Kundenordner, aber noch nicht im Rechnungsjournal:</b></p>${EW.map(r=>`<div class="item"><div class="grow"><b>${esc(r.nr||'ohne Nummer')}</b>${r.datum?' · '+esc(fmtD(r.datum)):' · Datum offen'}${r.betrag?' · <b>'+eur(r.betrag)+'</b>':''}<br><span class="small" style="color:${r.versenden?'#C1272D;font-weight:700':'#e07000'}">${r.versenden?'liegt in „Jetzt versenden“ – noch nicht ins Journal eingetragen':'Entwurf – später versenden'}</span><br><span class="small muted">${esc(r.datei)}</span></div></div>`).join('')}`:''}
@@ -1970,28 +2013,471 @@ async function abrSpeichern(){
   else { if(!String(a.name||a.text).trim()){ alert('Bitte eine Leistung wählen oder eine Bezeichnung eintragen.'); return; } if(!(zahl(a.menge)>0)){ alert('Bitte die Menge eintragen.'); return; } if(!(zahl(a.preis)>=0) || String(a.preis).trim()===''){ alert('Bitte den Preis eintragen.'); return; } }
   const neu=a.neu; delete a.neu; a.geaendert=nowIso(); if(!a.erstellt) a.erstellt=nowIso(); if(!a.kdnr) a.kdnr=kdnrVon(a.kunde);
   const arr=abrRoh().filter(x=>x.id!==a.id); arr.push(a); setAbr(arr);
+  if(Array.isArray(a.zeitIds) && a.zeitIds.length) zeitenMarkieren(a.zeitIds, a.id);
   toast((a.typ==='fahrt'?'Fahrt':'Leistung')+' gespeichert ✓ – zum Übertragen „📤 an Buchhaltung senden“',4000);
   await abrZurueckGehen();
 }
 function buhaSenden(){
-  const E=abrOffen(); if(!E.length){ alert('Keine offenen Leistungen oder Fahrten.'); return; }
-  const kd=[...new Set(E.map(e=>e.kdnr).filter(Boolean))].map(n=>{ const k=kundenListe().find(x=>String(x.kdnr)===String(n)); if(!k) return null;
+  const E=abrOffen().concat(abrechnung().filter(a=>a.beleg && a.uebernommen && !a.belegGemeldet)), BL=belUngesendet();
+  if(!E.length && !BL.length){ alert('Nichts zu senden – keine offenen Leistungen, Fahrten, Rechnungen oder Angebote.'); return; }
+  const kd=[...new Set(E.map(e=>e.kdnr).concat(BL.map(x=>x.kdnr)).filter(Boolean))].map(n=>{ const k=kundenListe().find(x=>String(x.kdnr)===String(n)); if(!k) return null;
     const t=adrTeile(k.anschrift), ap=(k.ansprechpartner||[])[0]||{};
     return {kdnr:String(k.kdnr), firma:k.firma, ansprechpartner:ap.name||'', strasse:t.strasse, plz:t.plz, ort:t.ort, mail:ap.mail||k.mail||'', tel:ap.tel||''}; }).filter(Boolean);
   const name='Buchhaltung_WEINAND_'+nowIso().replace(/[ :]/g,'-')+'.json';
-  download(name, JSON.stringify({app:'weinand-buchhaltung', appver:APPVER, erstellt:nowIso(), eintraege:E, kunden:kd}, null, 1));
-  const jetzt=nowIso(), arr=abrRoh(); arr.forEach(a=>{ if(E.some(e=>e.id===a.id) && !a.gesendet) a.gesendet=jetzt; }); setAbr(arr); render(true);
-  alert(E.length+' Einträge in „'+name+'“ gespeichert.\n\nDatei nach OneDrive → Begehung_Tablet legen (am Laptop landet sie automatisch in „Downloads“).\nDann am Laptop auf dem Desktop „Buchhaltung aus App übernehmen“ starten.');
+  download(name, JSON.stringify({app:'weinand-buchhaltung', appver:APPVER, erstellt:nowIso(), eintraege:E, kunden:kd,
+    belege:BL.map(x=>({id:x.id, typ:x.typ, nr:x.nr, datum:x.datum, kdnr:x.kdnr, kunde:x.kunde, betrag:belSumme(x), betreff:x.betreff||'', gueltig:x.gueltig||'', ziel:x.ziel||''}))}, null, 1));
+  const jetzt=nowIso(), arr=abrRoh(); arr.forEach(a=>{ if(E.some(e=>e.id===a.id)){ if(!a.gesendet) a.gesendet=jetzt; if(a.beleg) a.belegGemeldet=jetzt; } }); setAbr(arr);
+  if(BL.length){ const b=lsArr('wb_belege'); b.forEach(x=>{ if(BL.some(y=>y.id===x.id)){ x.gesendet=jetzt; x.geaendert=jetzt; } }); lsSet('wb_belege', b); }
+  render(true);
+  alert((E.length+BL.length)+' Einträge in „'+name+'“ gespeichert.\n\nDatei nach OneDrive → Begehung_Tablet legen (am Laptop landet sie automatisch in „Downloads“).\nDann am Laptop auf dem Desktop „Buchhaltung aus App übernehmen“ starten.');
+}
+
+/* ================= v4.0 – gemeinsame Helfer ================= */
+const lsArr = k=>{ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } };
+const lsSet = (k,a)=>localStorage.setItem(k, JSON.stringify(a));
+function lsMerge(k, arr){ if(!Array.isArray(arr)) return 0; const a=lsArr(k); let n=0; arr.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); n++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; n++; } }); lsSet(k,a); return n; }
+function lsSpeichern(k, obj){ obj.geaendert=nowIso(); const a=lsArr(k).filter(x=>x.id!==obj.id); a.push(obj); lsSet(k,a); }
+function lsLoeschen(k, id){ const a=lsArr(k).filter(x=>x.id!==id); a.push({id, geloescht:true, geaendert:nowIso()}); lsSet(k,a); }
+const kundeOptionen = wert=>alleKunden().map(k=>`<option ${kKey(k.name)===kKey(wert)?'selected':''}>${esc(k.name)}</option>`).join('');
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0).toString(36); }
+const istLaptop = ()=>location.protocol==='file:';
+
+/* ================= 1) Datensicherung ================= */
+const SICH_LS = ['wb_aufgaben','wb_abrechnung','wb_lager','wb_termine','wb_kplaene','wb_kunden_eigen','wb_zeiten','wb_schulungen','wb_belege','wb_kdoks'];
+const sichSig = ()=>hashStr(list.map(b=>b.id+':'+(b.updated||0)).join(',')+'|'+objekte.map(o=>o.id+':'+(o.updated||0)).join(',')+'|'+SICH_LS.map(k=>localStorage.getItem(k)||'').join('|'));
+async function sicherungsDaten(){
+  await flushSave();
+  const all=(await dbAll('begehungen')).map(migrate); try{ objekte=await dbAll('objekte'); }catch(e){}
+  const fotos={}, add=async id=>{ if(!id||fotos[id]) return; const f=await dbGet('fotos',id); if(f) fotos[id]=f.data; };
+  const kpa=kpAlle(); for(const k of Object.keys(kpa)) if(k!=='_geaendert') for(const p of (kpa[k]||[])) await add(p.id);
+  for(const b of all) for(const id of fids(b)) await add(id);
+  for(const a of lager()) if(a.foto) await add(a.foto);
+  for(const d of kdoks()) await add(d.id);
+  return {all, fotos, payload:{app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh(), zeiten:lsArr('wb_zeiten'), schulungen:lsArr('wb_schulungen'), belege:lsArr('wb_belege'), kdoks:lsArr('wb_kdoks')}};
+}
+async function gesichertMarkieren(all){
+  const now=Date.now(); for(const b of all){ b.lastExport=now; try{ await dbPut('begehungen', b); }catch(e){} }
+  list=all; localStorage.setItem('wb_letzteSicherung', nowIso()); localStorage.setItem('wb_sichSig', sichSig());
+  if(view==='start') render(true);
+}
+/* Tablet: Sicherung direkt über „Teilen“ (z. B. in die OneDrive-App) – wenn der Browser das kann; sonst Download */
+async function teilenOderLaden(name, text){
+  try{ if(!window.showDirectoryPicker && navigator.canShare){ const f=new File([text], name, {type:'application/json'}); if(navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f], title:name}); return true; }catch(e){ if(e.name!=='AbortError') throw e; } } } }catch(e){}
+  download(name, text); return true;
+}
+/* Laptop: automatische Sicherung in einen Ordner (z. B. OneDrive\Begehung_Tablet\Sicherungen) */
+const autoSichMoeglich = ()=>!!window.showDirectoryPicker && !memMode;
+let sichHandle=null, sichStatus='', sichLaeuft=false;
+async function sichHandleLaden(){ if(sichHandle) return sichHandle; try{ const r=await dbGet('fotos','_sichOrdner'); if(r && r.data && r.data.kind==='directory') sichHandle=r.data; }catch(e){} return sichHandle; }
+async function autoSichEinrichten(){
+  try{ const h=await window.showDirectoryPicker({id:'wbsSicherung', mode:'readwrite'}); await dbPut('fotos',{id:'_sichOrdner', data:h}); sichHandle=h; localStorage.setItem('wb_sichOrdner', h.name);
+    if(await autoSichern(true, true)) alert('Automatische Sicherung ist eingerichtet ✓\n\nOrdner: '+h.name+'\nDie App sichert ab jetzt alle 5 Minuten (wenn sich etwas geändert hat) und beim Schließen – eine Datei pro Tag, die letzten 30 Tage bleiben erhalten.'); }
+  catch(e){ if(e.name!=='AbortError') alert('Der Ordner konnte nicht gewählt werden: '+e.message); }
+}
+async function autoSichern(sofort, mitGeste){
+  if(!autoSichMoeglich() || sichLaeuft) return false; const h=await sichHandleLaden(); if(!h) return false;
+  let p='prompt'; try{ p=await h.queryPermission({mode:'readwrite'}); if(p!=='granted' && mitGeste) p=await h.requestPermission({mode:'readwrite'}); }catch(e){}
+  if(p!=='granted'){ if(sichStatus!=='frei'){ sichStatus='frei'; if(view==='start') render(true); } return false; }
+  if(!sofort && localStorage.getItem('wb_sichSig')===sichSig()){ sichStatus='ok'; return false; }
+  sichLaeuft=true;
+  try{
+    const {all, payload}=await sicherungsDaten();
+    const fh=await h.getFileHandle('WBS_Sicherung_'+today()+'.json',{create:true}); const w=await fh.createWritable(); await w.write(JSON.stringify(payload)); await w.close();
+    try{ const alt=[]; for await (const [n,e] of h.entries()){ if(e.kind==='file' && /^WBS_Sicherung_\d{4}-\d{2}-\d{2}\.json$/.test(n)) alt.push(n); } for(const n of alt.sort().slice(0,-30)) await h.removeEntry(n); }catch(e){}
+    localStorage.setItem('wb_sichAuto', nowIso()); sichStatus='ok'; await gesichertMarkieren(all); return true;
+  }catch(e){ sichStatus='fehler'; console.error(e); if(view==='start') render(true); return false; }
+  finally{ sichLaeuft=false; }
+}
+const tageSeit = iso=>iso?Math.floor((Date.now()-new Date(iso.replace(' ','T')).getTime())/86400000):9999;
+function sichZeile(){
+  const auto=localStorage.getItem('wb_sichAuto'), man=localStorage.getItem('wb_letzteSicherung'), ordner=localStorage.getItem('wb_sichOrdner');
+  if(autoSichMoeglich()){
+    if(!ordner) return `<button class="btn" style="width:100%;margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="sichEinrichten">⚙ Automatische Sicherung einrichten (einmalig Ordner wählen)</button>`;
+    if(sichStatus==='frei') return `<div class="errbox" style="cursor:pointer;margin-top:8px" data-a="sichFrei"><b>Automatische Sicherung pausiert.</b> Hier tippen und „Bei jedem Besuch zulassen“ wählen.</div>`;
+    if(sichStatus==='fehler') return `<div class="errbox" style="cursor:pointer;margin-top:8px" data-a="sichFrei"><b>Automatische Sicherung fehlgeschlagen.</b> Hier tippen für einen neuen Versuch.</div>`;
+    return `<p class="small" style="margin:8px 4px 0;color:#1d7a34">🟢 Automatische Sicherung an · Ordner „${esc(ordner)}“${auto?' · zuletzt '+esc(fmtD(auto.slice(0,10)))+' '+esc(auto.slice(11)):''} <a href="#" data-a="sichEinrichten" style="color:#888">ändern</a></p>`;
+  }
+  const t=tageSeit(man);
+  return `<p class="small" style="margin:8px 4px 0;${t>3?'color:#C1272D;font-weight:700':'color:#555'}">💾 Letzte Gesamtsicherung: ${man?esc(fmtD(man.slice(0,10)))+(t>3?' – vor '+t+' Tagen, bitte „💾 Sichern“':''):'noch nie – bitte „💾 Sichern“ tippen'}</p>`;
+}
+
+/* ================= 7) Wiederkehrende Termine ================= */
+const WDH = {'':'nie', w:'wöchentlich', m:'monatlich', q:'vierteljährlich', j:'jährlich'};
+function terminTermine(t){
+  if(!t.wdh) return [t.datum];
+  const bis=[t.wdhBis||'9999-12-31', addDays(today(),400)].sort()[0], h=today(), out=[];
+  for(let k=0;k<200;k++){ const d = t.wdh==='w' ? addDays(t.datum, 7*k) : addMonthsD(t.datum, k*(t.wdh==='m'?1:t.wdh==='q'?3:12)); if(d>bis) break; if(k===0 || d>=h) out.push(d); }
+  return out;
+}
+
+/* ================= 5) Zeiterfassung ================= */
+const zeiten = ()=>lsArr('wb_zeiten').filter(z=>!z.geloescht);
+const zeitLaeuft = ()=>zeiten().find(z=>z.start && !z.ende);
+const zMin = z=>Math.max(0, Math.round(((z.ende||Date.now())-z.start)/60000));
+const hm = m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+const uhr = ms=>{ const d=new Date(ms); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+const zOffen = kunde=>zeiten().filter(z=>z.ende && !z.abgerechnet && (!kunde || kKey(z.kunde)===kKey(kunde)));
+function zeitStart(kunde){
+  if(!kunde){ alert('Bitte zuerst den Kunden wählen.'); return; }
+  const l=zeitLaeuft(); if(l){ if(!confirm('Für '+l.kunde+' läuft schon eine Zeit ('+hm(zMin(l))+' Std.).\n\nDiese stoppen und für '+kunde+' neu starten?')) return; zeitStopp(true); }
+  lsSpeichern('wb_zeiten',{id:uid(), kunde, kdnr:kdnrVon(kunde), datum:today(), start:Date.now(), ende:null, taetigkeit:''});
+  toast('⏱ Zeit läuft für '+kunde); render(true);
+}
+function zeitStopp(still){
+  const l=zeitLaeuft(); if(!l) return; l.ende=Date.now();
+  if(!still){ const t=prompt('Was hast du gemacht? (erscheint in der Abrechnung)', l.taetigkeit||''); if(t!==null) l.taetigkeit=t.trim(); }
+  lsSpeichern('wb_zeiten', l); if(!still){ toast('⏹ '+hm(zMin(l))+' Std. für '+l.kunde+' gespeichert',3500); render(true); }
+}
+function zeitBanner(){ const l=zeitLaeuft(); return l?`<div class="errbox" style="cursor:pointer;background:#e8f5e9;border-color:#1d7a34;color:#14532d" data-a="zStopp">⏱ <b>Zeit läuft: ${esc(l.kunde)}</b> · seit ${uhr(l.start)} Uhr · <b class="zUhr">${hm(zMin(l))}</b> Std. – hier tippen zum Stoppen</div>`:''; }
+setInterval(()=>{ const l=zeitLaeuft(); if(l) document.querySelectorAll('.zUhr').forEach(e=>e.textContent=hm(zMin(l))); }, 20000);
+function zeitZeile(z){ return `<div class="item kzeile" data-a="zOpen" data-id="${z.id}"><div class="grow"><b>${esc(fmtD(z.datum))}</b> · ${uhr(z.start)}–${z.ende?uhr(z.ende):'läuft'} · <b>${hm(zMin(z))} Std.</b>${z.abgerechnet?' · <span style="color:#1d7a34">✓ in Abrechnung</span>':''}<br><span class="small muted">${esc(z.kunde)}${z.taetigkeit?' · '+esc(z.taetigkeit):''}</span></div><span class="pfeil">›</span></div>`; }
+let zKunde='';
+function vZeiten(){
+  const l=zeitLaeuft(), Z=zeiten().filter(z=>z.ende).sort((a,b)=>b.start-a.start), offen=Z.filter(z=>!z.abgerechnet), fertig=Z.filter(z=>z.abgerechnet);
+  const proKunde={}; offen.forEach(z=>{ (proKunde[z.kunde]=proKunde[z.kunde]||[]).push(z); });
+  return bereichKopf('Zeiterfassung','⏱','<button data-a="zNeu">＋ nachtragen</button>')+`<main>
+   ${l?zeitBanner():`<div class="card"><h2 style="margin-top:0">▶ Zeit starten</h2><div style="display:flex;gap:8px"><select id="zKunde" style="flex:1"><option value="">– Kunde wählen –</option>${kundeOptionen(zKunde)}</select><button class="btn main" style="width:auto;margin:0" data-a="zStart">▶ Start</button></div><p class="small muted" style="margin:6px 0 0">Läuft weiter, auch wenn du die App schließt. Stoppen auf der Startseite oder beim Kunden.</p></div>`}
+   ${Object.keys(proKunde).sort().map(k=>{ const m=proKunde[k].reduce((s,z)=>s+zMin(z),0); return `<div class="card"><h2 style="margin-top:0">${esc(k)} · ${hm(m)} Std. offen</h2>${proKunde[k].map(zeitZeile).join('')}<button class="btn main" style="margin-top:8px" data-a="zAbr" data-n="${esc(k)}">💶 ${hm(m)} Std. in die Abrechnung übernehmen</button></div>`; }).join('')||'<p class="muted" style="margin:4px">Keine offenen Zeiten.</p>'}
+   ${fertig.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Schon in der Abrechnung (${fertig.length})</summary>${fertig.slice(0,100).map(zeitZeile).join('')}</details>`:''}
+  </main>`;
+}
+let zEdit=null;
+function zOeffnen(id){ const z=zeiten().find(x=>x.id===id); if(!z) return; zEdit={id:z.id, kunde:z.kunde, datum:z.datum, von:uhr(z.start), bis:z.ende?uhr(z.ende):'', taetigkeit:z.taetigkeit||'', abgerechnet:z.abgerechnet||''}; view='zeit'; render(); }
+function zNeu(kunde){ zEdit={id:uid(), neu:true, kunde:kunde||'', datum:today(), von:'', bis:'', taetigkeit:''}; view='zeit'; render(); }
+function vZeit(){ const z=zEdit, inp=(f,t,ph)=>`<input type="${t||'text'}" data-ze="${f}" value="${esc(z[f]||'')}" placeholder="${esc(ph||'')}">`;
+  return `<div class="bar"><button data-a="zeiten">← Zeiten</button><h1>⏱ ${z.neu?'Zeit nachtragen':'Zeit bearbeiten'}</h1></div><main><div class="card">
+   <label class="f"><span>Kunde *</span><select data-ze="kunde"><option value="">– Kunde wählen –</option>${kundeOptionen(z.kunde)}</select></label>
+   <div class="row2"><label class="f"><span>Datum *</span>${inp('datum','date')}</label><label class="f"><span>Tätigkeit</span>${inp('taetigkeit','text','z. B. Begehung, Unterlagen')}</label></div>
+   <div class="row2"><label class="f"><span>von *</span>${inp('von','time')}</label><label class="f"><span>bis *</span>${inp('bis','time')}</label></div>
+   ${z.abgerechnet?'<p class="small" style="color:#1d7a34">✓ Schon in die Abrechnung übernommen – Änderungen ändern die Abrechnung nicht.</p>':''}</div>
+   <button class="btn main big" data-a="zSave">💾 Speichern</button>${!z.neu?'<button class="btn" style="width:100%;margin-top:8px" data-a="zDel">🗑 Löschen</button>':''}</main>`; }
+function zSpeichern(){ const z=zEdit; if(!z.kunde||!z.datum||!z.von||!z.bis){ alert('Bitte Kunde, Datum, von und bis eintragen.'); return; }
+  const s=new Date(z.datum+'T'+z.von+':00').getTime(); let e=new Date(z.datum+'T'+z.bis+':00').getTime(); if(e<=s) e+=86400000;
+  const alt=zeiten().find(x=>x.id===z.id)||{}; lsSpeichern('wb_zeiten', Object.assign(alt, {id:z.id, kunde:z.kunde, kdnr:kdnrVon(z.kunde), datum:z.datum, start:s, ende:e, taetigkeit:z.taetigkeit}));
+  zEdit=null; view='zeiten'; render(); toast('Gespeichert ✓'); }
+function zeitAbrechnen(kunde){
+  const Z=zOffen(kunde).sort((a,b)=>a.start-b.start); if(!Z.length) return;
+  const min=Z.reduce((s,z)=>s+zMin(z),0), std=Math.ceil(min/15)/4;
+  const lv=((buha()||{}).lv||[]).find(l=>/std|stunde/i.test(l.einheit||''));
+  abrNeu('leistung', kunde, {artnr:lv?lv.nr:'_frei', name:lv?lv.name:'Arbeitszeit', einheit:'Std.', menge:zahlTxt(std), preis:lv?zahlTxt(lv.preis):'',
+    text:'Arbeitszeit '+Z.map(z=>fmtD(z.datum)+' '+uhr(z.start)+'–'+uhr(z.ende)+(z.taetigkeit?' ('+z.taetigkeit+')':'')).join('; ')+' – gesamt '+hm(min)+' Std., abgerechnet '+zahlTxt(std)+' Std. (auf ¼ Std. aufgerundet)', zeitIds:Z.map(z=>z.id)});
+  if(!lv) setTimeout(()=>toast('Kein Stundensatz im Leistungsverzeichnis – bitte Preis je Stunde eintragen',5000),300);
+}
+function zeitenMarkieren(ids, abrId){ const a=lsArr('wb_zeiten'); a.forEach(z=>{ if(ids.includes(z.id)){ z.abgerechnet=abrId; z.geaendert=nowIso(); } }); lsSet('wb_zeiten', a); }
+function vKundeZeiten(name){ const l=zeitLaeuft(), Z=zOffen(name), m=Z.reduce((s,z)=>s+zMin(z),0);
+  return `<div class="card"><h2 style="margin-top:0">⏱ Zeiten${m?' · '+hm(m)+' Std. offen':''}</h2>
+   ${l&&kKey(l.kunde)===kKey(name)?zeitBanner():`<button class="btn main" data-a="zStartK" data-n="${esc(name)}">▶ Zeit starten</button>`}
+   ${Z.slice(0,5).map(zeitZeile).join('')}${Z.length>5?`<p class="small muted">… ${Z.length-5} weitere unter „Zeiterfassung“</p>`:''}
+   <div class="btns">${m?`<button class="btn" style="flex:1" data-a="zAbr" data-n="${esc(name)}">💶 ${hm(m)} Std. abrechnen</button>`:''}<button class="btn" style="flex:1" data-a="zNeuK" data-n="${esc(name)}">＋ Zeit nachtragen</button></div></div>`; }
+
+/* ================= 4) Schulungen ================= */
+const SCH_ART = {
+  bsh:{name:'Brandschutzhelfer-Ausbildung', titel:'Ausbildung zum Brandschutzhelfer / zur Brandschutzhelferin', grundlage:'ASR A2.2 „Maßnahmen gegen Brände“ · DGUV Information 205-023 „Brandschutzhelfer – Ausbildung und Befähigung“', iv:36, dauer:'ca. 2 Std. Theorie + praktische Löschübung',
+    inhalt:'Vorbeugender Brandschutz und Brandursachen\nAlarmierung und Verhalten im Brandfall\nBrandklassen und Löschmittel\nEigene Grenzen und Sicherstellung des Fluchtwegs\nPraktische Übung an Feuerlöscheinrichtungen', ivTxt:'DGUV Information 205-023 empfiehlt, die Ausbildung in Abständen von 3 bis 5 Jahren zu wiederholen.',
+    hinweis:'Diese Bescheinigung dokumentiert die absolvierte Ausbildung. Die betriebliche Bestellung als Brandschutzhelfer/-in und die Einweisung in die konkreten betrieblichen Gegebenheiten erfolgen durch den Arbeitgeber bzw. die verantwortliche Stelle.'},
+  unterweisung:{name:'Brandschutzunterweisung', titel:'Unterweisung im Brandschutz', grundlage:'§ 12 ArbSchG · DGUV Vorschrift 1 § 4 · ASR A2.2', iv:12, dauer:'ca. 45 Min.',
+    inhalt:'Brandschutzordnung Teil A und B des Betriebs\nVerhalten im Brandfall, Alarmierung, Flucht- und Rettungswege, Sammelstelle\nLage und Bedienung der Feuerlöscher\nBrandverhütung am Arbeitsplatz', ivTxt:'Unterweisung mindestens einmal jährlich (DGUV Vorschrift 1 § 4).', hinweis:''},
+  raeumung:{name:'Räumungsübung', titel:'Räumungs- und Evakuierungsübung', grundlage:'ASR A2.3 · Brandschutzordnung Teil B', iv:12, dauer:'',
+    inhalt:'Alarmierung und Räumung aller Bereiche\nSammelstelle und Vollzähligkeitskontrolle\nAuswertung und Verbesserungen', ivTxt:'ASR A2.3: in angemessenen Zeitabständen – hier als Vorschlag jährlich (änderbar).', hinweis:''},
+  sonst:{name:'Sonstige Schulung', titel:'Schulung', grundlage:'', iv:0, dauer:'', inhalt:'', ivTxt:'', hinweis:''}
+};
+const schulungen = ()=>lsArr('wb_schulungen').filter(s=>!s.geloescht);
+const schArt = s=>SCH_ART[s.art]||SCH_ART.sonst;
+function schNaechste(s){ if(s.status!=='durchgefuehrt' || !(+s.iv>0) || !s.datum) return ''; if(schulungen().some(x=>x.id!==s.id && kKey(x.kunde)===kKey(s.kunde) && x.art===s.art && (x.datum||'')>s.datum)) return ''; return addMonthsD(s.datum, +s.iv); }
+function schulungenAusListen(S){
+  if(!Array.isArray(S)) return 0; const a=lsArr('wb_schulungen'); let n=0;
+  S.forEach(x=>{ if(!x||!x.id) return; const i=a.findIndex(z=>z.id===x.id), A=SCH_ART[x.art]||SCH_ART.sonst, tn=(x.teilnehmer||[]).map(t=>Object.assign({id:uid()}, t));
+    const kd=kundenListe().find(k=>kKey(k.firma)===kKey(x.kunde)), ort=kd?x.kunde+(adrTeile(kd.anschrift).ort?', '+adrTeile(kd.anschrift).ort:''):x.kunde;
+    if(i<0){ a.push({id:x.id, kunde:x.kunde, kdnr:x.kdnr, art:x.art, titel:A.titel, datum:x.datum, zeit:'', ort, dauer:A.dauer, grundlage:A.grundlage, inhalt:A.inhalt, iv:A.iv, status:(x.teilnehmer||[]).some(t=>t.teil)?'durchgefuehrt':'geplant', teilnehmer:tn, quelle:x.quelle, quelleStand:x.quelleStand, geaendert:nowIso()}); n++; return; }
+    const e=a[i]; if(e.geloescht || e.appGeaendert || (e.quelleStand||'')>=(x.quelleStand||'')) return;
+    e.teilnehmer=tn; e.datum=x.datum||e.datum; e.quelleStand=x.quelleStand; e.geaendert=nowIso(); n++; });
+  lsSet('wb_schulungen', a); return n;
+}
+function vSchulungen(){
+  const S=schulungen(), h=today(), geplant=S.filter(s=>s.status!=='durchgefuehrt').sort((a,b)=>(a.datum||'9').localeCompare(b.datum||'9'));
+  const wdh=S.map(s=>({s, d:schNaechste(s)})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d)), fertig=S.filter(s=>s.status==='durchgefuehrt').sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
+  const z=(s,extra)=>`<div class="item kzeile" data-a="schOpen" data-id="${s.id}"><span style="font-size:22px">🎓</span><div class="grow"><b>${esc(schArt(s).name)}</b> · ${esc(s.kunde)}<br><span class="small ${extra&&extra.rot?'':'muted'}" style="${extra&&extra.rot?'color:#C1272D;font-weight:700':''}">${s.datum?esc(fmtD(s.datum)):'Datum offen'}${s.zeit?' · '+esc(s.zeit)+' Uhr':''} · ${(s.teilnehmer||[]).length} Teilnehmer${s.status==='durchgefuehrt'?' · ✓ durchgeführt':''}${extra?' · '+extra.t:''}</span></div><span class="pfeil">›</span></div>`;
+  return bereichKopf('Schulungen','🎓','<button data-a="schNeu">＋ Schulung</button>')+`<main>
+   <div class="card"><h2 style="margin-top:0">Geplant (${geplant.length})</h2>${geplant.map(s=>z(s, s.datum&&s.datum<h?{rot:true,t:'Datum vorbei – als durchgeführt markieren'}:null)).join('')||'<p class="muted">Keine geplanten Schulungen.</p>'}</div>
+   ${wdh.length?`<div class="card"><h2 style="margin-top:0">Wiederholung fällig</h2>${wdh.map(x=>z(x.s,{rot:x.d<=addDays(h,60), t:'Wiederholung bis '+fmtD(x.d)})).join('')}</div>`:''}
+   ${fertig.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Durchgeführt (${fertig.length})</summary>${fertig.map(s=>z(s)).join('')}</details>`:''}
+   <p class="small muted" style="margin:8px 4px">Teilnehmerlisten „Teilnehmer_….xlsx“ aus dem Ordner 08_Schulungen der Kundenakte kommen automatisch mit „Kundendaten fürs Tablet“. Wiederholungen erscheinen im Kalender.</p></main>`;
+}
+let schEdit=null, schZurueck='schulungen', schDruckModus='liste';
+function schNeu(kunde){ const A=SCH_ART.bsh, kd=kundenListe().find(k=>kKey(k.firma)===kKey(kunde));
+  schEdit={id:uid(), neu:true, kunde:kunde||'', kdnr:kdnrVon(kunde), art:'bsh', titel:A.titel, datum:'', zeit:'', ort:kd?kunde+(adrTeile(kd.anschrift).ort?', '+adrTeile(kd.anschrift).ort:''):'', dauer:A.dauer, grundlage:A.grundlage, inhalt:A.inhalt, iv:A.iv, status:'geplant', teilnehmer:[], notiz:''};
+  schZurueck=view; view='schulung'; render(); }
+function schOeffnen(id){ const s=schulungen().find(x=>x.id===id); if(!s) return; schEdit=JSON.parse(JSON.stringify(s)); schZurueck=view==='schulung'||view==='schDruck'?schZurueck:view; view='schulung'; render(); }
+function vSchulung(){
+  const s=schEdit, A=schArt(s), inp=(f,t,ph)=>`<input type="${t||'text'}" data-sch="${f}" value="${esc(s[f]||'')}" placeholder="${esc(ph||'')}">`;
+  const T=s.teilnehmer||[], teil=T.filter(t=>t.teil).length;
+  const vorige=schulungen().filter(x=>x.id!==s.id && kKey(x.kunde)===kKey(s.kunde) && (x.teilnehmer||[]).length).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''))[0];
+  return `<div class="bar"><button data-a="schZur">← Zurück</button><h1>🎓 ${s.neu?'Neue Schulung':esc(A.name)}</h1></div><main>
+   <div class="card">
+    <div class="row2"><label class="f"><span>Art *</span><select data-sch="art">${Object.entries(SCH_ART).map(([k,v])=>`<option value="${k}" ${s.art===k?'selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+     <label class="f"><span>Kunde *</span><select data-sch="kunde"><option value="">– Kunde wählen –</option>${kundeOptionen(s.kunde)}</select></label></div>
+    <label class="f"><span>Titel (steht auf Liste und Zertifikat)</span>${inp('titel')}</label>
+    <div class="row2"><label class="f"><span>Datum</span>${inp('datum','date')}</label><label class="f"><span>Uhrzeit</span>${inp('zeit','text','z. B. 09:00–11:30')}</label></div>
+    <div class="row2"><label class="f"><span>Ort</span>${inp('ort')}</label><label class="f"><span>Dauer / Umfang</span>${inp('dauer')}</label></div>
+    <label class="f"><span>Grundlage</span>${inp('grundlage')}</label>
+    <label class="f"><span>Inhalte (eine Zeile je Punkt)</span><textarea data-sch="inhalt" rows="4">${esc(s.inhalt||'')}</textarea></label>
+    <div class="row2"><label class="f"><span>Wiederholen nach (Monaten, 0 = nie)</span>${inp('iv','number')}</label><label class="f"><span>Status</span><select data-sch="status"><option value="geplant" ${s.status!=='durchgefuehrt'?'selected':''}>geplant</option><option value="durchgefuehrt" ${s.status==='durchgefuehrt'?'selected':''}>durchgeführt</option></select></label></div>
+    ${A.ivTxt?`<p class="small muted" style="margin:2px 0 0">${esc(A.ivTxt)}</p>`:''}
+   </div>
+   <div class="card"><h2 style="margin-top:0">Teilnehmer (${T.length}${teil?' · '+teil+' teilgenommen':''})</h2>
+    ${T.map((t,i)=>`<div style="display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap"><input type="checkbox" data-tnteil="${i}" ${t.teil?'checked':''} title="teilgenommen" style="width:24px;height:24px;flex:none"><span class="small muted" style="width:22px">${i+1}</span>
+      <input data-tn="${i}:name" value="${esc(t.name||'')}" placeholder="Name" style="flex:1 1 110px"><input data-tn="${i}:vorname" value="${esc(t.vorname||'')}" placeholder="Vorname" style="flex:1 1 110px"><input data-tn="${i}:funktion" value="${esc(t.funktion||'')}" placeholder="Funktion" style="flex:1 1 110px"><input data-tn="${i}:gruppe" value="${esc(t.gruppe||'')}" placeholder="Gr." style="width:48px;flex:none">
+      <button class="btn" style="width:auto;margin:0;padding:6px 10px" data-a="tnDel" data-i="${i}">✕</button></div>`).join('')||'<p class="muted">Noch keine Teilnehmer.</p>'}
+    <div class="btns"><button class="btn" style="flex:1" data-a="tnNeu">＋ Teilnehmer</button>${T.length?`<button class="btn" style="flex:1" data-a="tnAlle">☑ alle haben teilgenommen</button>`:''}${vorige&&!T.length?`<button class="btn" style="flex:1" data-a="tnVorige">↺ ${vorige.teilnehmer.length} von ${esc(fmtD(vorige.datum))} übernehmen</button>`:''}</div>
+    <details style="margin-top:8px"><summary style="cursor:pointer;color:#C1272D;font-weight:700">Viele Namen auf einmal einfügen</summary><p class="small muted">Eine Zeile je Person: Name, Vorname, Funktion (z. B. aus Excel kopiert – Tabulator geht auch)</p><textarea id="tnPaste" rows="5"></textarea><button class="btn" data-a="tnPaste">＋ einfügen</button></details>
+   </div>
+   <label class="f" style="margin:0 4px"><span>Notiz (intern)</span><textarea data-sch="notiz" rows="2">${esc(s.notiz||'')}</textarea></label>
+   <button class="btn main big" data-a="schSave">💾 Speichern</button>
+   <div class="btns"><button class="btn" style="flex:1" data-a="schDruck" data-v="liste">🖨 Teilnehmer-/Unterschriftenliste</button><button class="btn" style="flex:1" data-a="schDruck" data-v="zert">🏅 Zertifikate${teil?' ('+teil+')':''}</button></div>
+   ${!s.neu?'<button class="btn" style="width:100%;margin-top:8px" data-a="schDel">🗑 Schulung löschen</button>':''}
+   ${s.quelle?`<p class="small muted" style="margin:8px 4px">Teilnehmer aus ${esc(s.quelle)}${s.appGeaendert?' – in der App geändert, die Excel-Liste überschreibt nichts mehr.':' – wird bei Änderungen der Excel-Liste aktualisiert, bis du hier etwas änderst.'}</p>`:''}
+  </main>`;
+}
+function schInput(t){ const s=schEdit; if(!s) return;
+  if(t.dataset.tn){ const [i,f]=t.dataset.tn.split(':'); if(s.teilnehmer[+i]) s.teilnehmer[+i][f]=t.value; s.dirty=true; return; }
+  const f=t.dataset.sch; if(!f) return;
+  if(f==='art'){ const alt=schArt(s), neu=SCH_ART[t.value]||SCH_ART.sonst; ['titel','grundlage','inhalt','dauer','iv'].forEach(k=>{ if(!s[k] || String(s[k])===String(alt[k])) s[k]=neu[k]; }); s.art=t.value; s.dirty=true; render(true); return; }
+  s[f]=t.value; s.dirty=true; if(f==='kunde'){ s.kdnr=kdnrVon(t.value); const kd=kundenListe().find(k=>kKey(k.firma)===kKey(t.value)); if(kd && !s.ort) s.ort=t.value+(adrTeile(kd.anschrift).ort?', '+adrTeile(kd.anschrift).ort:''); render(true); }
+}
+function schSpeichern(still){ const s=schEdit; if(!s.kunde){ alert('Bitte den Kunden wählen.'); return false; }
+  const neu=s.neu; delete s.neu; if(s.dirty && s.quelle) s.appGeaendert=true; delete s.dirty; s.teilnehmer=(s.teilnehmer||[]).filter(t=>String(t.name||t.vorname||'').trim());
+  lsSpeichern('wb_schulungen', JSON.parse(JSON.stringify(s))); if(!still){ toast(neu?'Schulung angelegt ✓':'Gespeichert ✓'); render(true); } return true; }
+function schDruckTn(s){ const T=(s.teilnehmer||[]); return schDruckModus==='zert' ? (T.some(t=>t.teil)?T.filter(t=>t.teil):T) : T; }
+function vSchDruck(){
+  const s=schEdit, A=schArt(s), inh=lines(s.inhalt), T=schDruckTn(s), d=s.datum?fmtD(s.datum):'__________';
+  const knopf=`<div class="bar noprint"><button data-a="schOpenEdit">← Zurück</button><h1>${schDruckModus==='zert'?'Zertifikate':'Teilnehmerliste'}</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div>${schDruckModus==='zert'&&!(s.teilnehmer||[]).some(t=>t.teil)?'<p class="small" style="color:#C1272D">Noch niemand als „teilgenommen“ markiert – es werden Zertifikate für alle '+T.length+' Teilnehmer erzeugt.</p>':''}</div>`;
+  if(schDruckModus==='zert') return knopf+T.map(t=>`<div class="report zert"><div class="firm" style="justify-content:center"><img class="logoc" src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen"></div>
+    <h1 class="zTitel">TEILNAHMEZERTIFIKAT</h1><div class="zUnter">${esc(String(s.titel||A.titel).toUpperCase())}</div>
+    <p class="zText">Hiermit wird bescheinigt, dass</p><div class="zName">${esc([t.vorname,t.name].filter(Boolean).join(' '))}</div>
+    <p class="zText">${s.art==='bsh'?'an der Ausbildung zum Brandschutzhelfer / zur Brandschutzhelferin erfolgreich teilgenommen hat.':'an der Schulung „'+esc(s.titel||A.titel)+'“ teilgenommen hat.'}</p>
+    ${s.grundlage?`<p class="zText small">Grundlage: ${esc(s.grundlage)}</p>`:''}
+    ${inh.length?`<h4>INHALTE</h4><ul class="zListe">${inh.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul>`:''}
+    <h4>DATEN</h4><table><tr><td class="k">Datum</td><td>${esc(d)}</td></tr><tr><td class="k">Ort</td><td>${esc(s.ort||'')}</td></tr>${s.dauer?`<tr><td class="k">Dauer / Umfang</td><td>${esc(s.dauer)}</td></tr>`:''}</table>
+    <div class="sigs avoid"><div><br>Ort, Datum</div><div>${esc(DURCH)}<br>Ausbilder</div></div>
+    ${A.hinweis?`<p class="small" style="color:#555">${esc(A.hinweis)}</p>`:''}${FUSS}</div>`).join('');
+  const leer=Math.max(0, (T.length<20?20:T.length+3)-T.length);
+  return knopf+`<div class="report">${kopf('Teilnehmer- und Unterschriftenliste', esc(s.titel||A.titel), esc(s.kunde)+'<br>'+esc(d)+(s.zeit?' · '+esc(s.zeit):''))}
+   <table><tr><td class="k">Kunde / Ort</td><td>${esc(s.kunde)}${s.ort?' · '+esc(s.ort):''}</td></tr><tr><td class="k">Datum / Uhrzeit</td><td>${esc(d)}${s.zeit?' · '+esc(s.zeit):''}${s.dauer?' · '+esc(s.dauer):''}</td></tr>${s.grundlage?`<tr><td class="k">Grundlage</td><td>${esc(s.grundlage)}</td></tr>`:''}${inh.length?`<tr><td class="k">Inhalte</td><td>${inh.map(esc).join(' · ')}</td></tr>`:''}<tr><td class="k">Referent</td><td>${esc(DURCH)}</td></tr></table>
+   <h4>TEILNEHMER</h4><table class="tnL"><thead><tr><th class="c">Nr.</th><th>Name, Vorname</th><th>Funktion</th><th class="c">Gr.</th><th style="width:38%">Unterschrift</th></tr></thead>
+   ${T.map((t,i)=>`<tr><td class="c">${i+1}</td><td>${esc([t.name,t.vorname].filter(Boolean).join(', '))}</td><td>${esc(t.funktion||'')}</td><td class="c">${esc(t.gruppe||'')}</td><td></td></tr>`).join('')}${Array.from({length:leer},(_,i)=>`<tr><td class="c">${T.length+i+1}</td><td></td><td></td><td></td><td></td></tr>`).join('')}</table>
+   <p class="small">Mit meiner Unterschrift bestätige ich die Teilnahme an der oben genannten Schulung.</p>
+   <div class="sigs avoid"><div><br>Datum, Unterschrift Referent</div><div><br>Datum, Unterschrift Arbeitgeber / Verantwortlicher</div></div>${FUSS}</div>`;
+}
+function vKundeSchulungen(name){ const S=schulungen().filter(s=>kKey(s.kunde)===kKey(name)).sort((a,b)=>(b.datum||'9').localeCompare(a.datum||'9'));
+  return `<div class="card"><h2 style="margin-top:0">🎓 Schulungen (${S.length})</h2>${S.slice(0,6).map(s=>{ const w=schNaechste(s); return `<div class="item kzeile" data-a="schOpen" data-id="${s.id}"><div class="grow"><b>${esc(schArt(s).name)}</b> · ${s.datum?esc(fmtD(s.datum)):'Datum offen'}<br><span class="small muted">${(s.teilnehmer||[]).length} Teilnehmer · ${s.status==='durchgefuehrt'?'✓ durchgeführt':'geplant'}${w?' · Wiederholung '+esc(fmtD(w)):''}</span></div><span class="pfeil">›</span></div>`; }).join('')}
+   <button class="btn" style="margin-top:6px" data-a="schNeuK" data-n="${esc(name)}">＋ Schulung</button></div>`; }
+
+/* ================= 2) Rechnungen & Angebote ================= */
+const belege = ()=>lsArr('wb_belege').filter(x=>!x.geloescht);
+const BEL = {re:{name:'Rechnung', ico:'🧾', nrTxt:'Rechnungsnummer', datTxt:'Rechnungsdatum', sumTxt:'Rechnungsbetrag'}, ag:{name:'Angebot', ico:'📄', nrTxt:'Angebotsnummer', datTxt:'Datum', sumTxt:'Angebotssumme'}};
+const BANK = {name:'Guido Weinand', anzeige:'Guido Weinand – WEINAND-Brandschutzschulungen', bank:'VR-Bank EifelLand eG', iban:'DE74370697203132362016', stnr:'10/187/40658'};
+const ibanTxt = s=>s.replace(/(.{4})/g,'$1 ').trim();
+const belSumme = x=>Math.round((x.pos||[]).reduce((s,p)=>s+zahl(p.menge)*zahl(p.preis),0)*100)/100;
+function belNummer(typ, datum){
+  const J=(datum||today()).slice(0,4), b=buha()||{}, alle=[...(b.rechnungen||[]),...(b.entwuerfe||[]),...(b.angebote||[]),...belege()].map(x=>String(x.nr||''));
+  if(typ==='re'){ const n=alle.map(s=>s.match(new RegExp('^RE'+J+'-(\\d+)$'))).filter(Boolean).map(m=>+m[1]); return 'RE'+J+'-'+(n.length?Math.max(...n)+1:1001); }
+  const n=alle.map(s=>s.match(new RegExp('^ANG-'+J+'-(\\d+)$'))).filter(Boolean).map(m=>+m[1]); return 'ANG-'+J+'-'+String(n.length?Math.max(...n)+1:1).padStart(3,'0');
+}
+let belEdit=null, belZurueck='belege';
+function belAdresse(){ const x=belEdit, kd=kundenListe().find(k=>kKey(k.firma)===kKey(x.kunde)); x.kdnr=kdnrVon(x.kunde)||x.kdnr||''; if(!kd) return;
+  const ap=(kd.ansprechpartner||[]).find(p=>p.name)||{}; x.anschrift=[kd.firma, ...lines(kd.anschrift).filter(l=>kKey(l)!==kKey(kd.firma))].join('\n'); x.zHd=ap.name?'z. Hd. '+ap.name:''; }
+function belNeu(typ, kunde, vorlage){
+  belEdit=Object.assign({id:uid(), typ, neu:true, status:'entwurf', kunde:kunde||'', kdnr:'', datum:today(), betreff:typ==='re'?'Rechnung':'Angebot', anrede:'Sehr geehrte Damen und Herren,',
+    einleitung:typ==='ag'?'vielen Dank für Ihre Anfrage. Gerne unterbreite ich Ihnen folgendes Angebot:':'', schluss:typ==='ag'?'Für Rückfragen stehe ich Ihnen jederzeit gerne zur Verfügung. Über Ihre Beauftragung würde ich mich sehr freuen.':'',
+    leistungsdatum:'', gueltig:typ==='ag'?addDays(today(),21):'', ziel:'10', pos:[], abrIds:[], anschrift:'', zHd:'', grundlage:''}, vorlage||{});
+  if(kunde) belAdresse(); belZurueck=view; view='beleg'; render(); window.scrollTo(0,0);
+}
+function belOeffnen(id){ const x=belege().find(b=>b.id===id); if(!x) return; belEdit=JSON.parse(JSON.stringify(x)); if(view!=='beleg'&&view!=='belegDruck') belZurueck=view; view=x.status==='fertig'?'belegDruck':'beleg'; render(); window.scrollTo(0,0); }
+function belSpeichern(still){ const x=belEdit; if(!x.kunde){ alert('Bitte den Kunden wählen.'); return false; } delete x.neu; lsSpeichern('wb_belege', JSON.parse(JSON.stringify(x))); if(!still){ toast('Entwurf gespeichert ✓'); render(true); } return true; }
+function belLeistungenUebernehmen(){ const x=belEdit, L=abrechnung().filter(a=>a.typ==='leistung' && !a.beleg && kKey(a.kunde)===kKey(x.kunde) && !(x.abrIds||[]).includes(a.id));
+  if(!L.length){ alert('Keine offenen erfassten Leistungen für '+x.kunde+'.'); return; }
+  L.sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).forEach(a=>{ x.pos.push({titel:a.name||'Leistung', text:a.text&&a.text!==a.name?a.text:'', menge:a.menge, einheit:a.einheit||'', preis:zahlTxt(a.preis)}); x.abrIds.push(a.id); });
+  const ds=L.map(a=>a.datum).filter(Boolean).sort(); if(!x.leistungsdatum && ds.length) x.leistungsdatum=fmtD(ds[0])+(ds[ds.length-1]!==ds[0]?' – '+fmtD(ds[ds.length-1]):'');
+  toast(L.length+' Leistungen übernommen'); render(true); }
+function vBeleg(){
+  const x=belEdit, B=BEL[x.typ], lv=((buha()||{}).lv||[]), inp=(f,t,ph)=>`<input type="${t||'text'}" data-bl="${f}" value="${esc(x[f]||'')}" placeholder="${esc(ph||'')}">`;
+  const offenL=abrechnung().filter(a=>a.typ==='leistung' && !a.beleg && kKey(a.kunde)===kKey(x.kunde) && !(x.abrIds||[]).includes(a.id)).length;
+  return `<div class="bar"><button data-a="belZur">← Zurück</button><h1>${B.ico} ${B.name} – Entwurf</h1></div><main>
+   <div class="card">
+    <label class="f"><span>Kunde *</span><select data-bl="kunde"><option value="">– Kunde wählen –</option>${kundeOptionen(x.kunde)}</select></label>
+    <div class="row2"><label class="f"><span>Anschrift</span><textarea data-bl="anschrift" rows="4">${esc(x.anschrift||'')}</textarea></label><div><label class="f"><span>z. Hd.</span>${inp('zHd','text','z. Hd. Herrn …')}</label><label class="f"><span>Kundennummer</span>${inp('kdnr')}</label></div></div>
+    <div class="row2"><label class="f"><span>${B.datTxt}</span>${inp('datum','date')}</label>${x.typ==='re'?`<label class="f"><span>Leistungsdatum / -zeitraum *</span>${inp('leistungsdatum','text','z. B. 05.11.2026 – 16.12.2026')}</label>`:`<label class="f"><span>gültig bis</span>${inp('gueltig','date')}</label>`}</div>
+    <div class="row2"><label class="f"><span>Betreff</span>${inp('betreff')}</label><label class="f"><span>Zahlungsziel (Tage)</span>${inp('ziel','number')}</label></div>
+    <label class="f"><span>Grundlage (optional)</span>${inp('grundlage','text','z. B. Angebot ANG-2026-003 vom 26.10.2026')}</label>
+    ${x.typ==='ag'?`<label class="f"><span>Anrede</span>${inp('anrede')}</label><label class="f"><span>Einleitung</span><textarea data-bl="einleitung" rows="2">${esc(x.einleitung||'')}</textarea></label>`:''}
+   </div>
+   <div class="card"><h2 style="margin-top:0">Positionen</h2>
+    ${(x.pos||[]).map((p,i)=>`<div class="card" style="background:#fafafa;margin:6px 0;padding:10px"><div style="display:flex;gap:6px;align-items:center"><b style="width:26px">${i+1}</b><input data-blp="${i}:titel" value="${esc(p.titel||'')}" placeholder="Leistung" style="flex:1;font-weight:700">
+      <button class="btn" style="width:auto;margin:0;padding:6px 9px" data-a="blpHoch" data-i="${i}" ${i?'':'disabled'}>↑</button><button class="btn" style="width:auto;margin:0;padding:6px 9px" data-a="blpDel" data-i="${i}">✕</button></div>
+      <textarea data-blp="${i}:text" rows="2" placeholder="Beschreibung (optional)" style="margin-top:6px">${esc(p.text||'')}</textarea>
+      <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><input data-blp="${i}:menge" value="${esc(p.menge||'')}" placeholder="Menge" inputmode="decimal" style="width:80px"><input data-blp="${i}:einheit" value="${esc(p.einheit||'')}" placeholder="Einheit" style="width:90px"><input data-blp="${i}:preis" value="${esc(p.preis||'')}" placeholder="Einzelpreis €" inputmode="decimal" style="width:110px"><b class="blpSum" data-i="${i}" style="margin-left:auto">${eur(zahl(p.menge)*zahl(p.preis))}</b></div></div>`).join('')||'<p class="muted">Noch keine Position.</p>'}
+    <label class="f"><span>＋ aus deinem Leistungsverzeichnis</span><select id="belLv"><option value="">${lv.length?'– Leistung wählen –':'– Leistungsverzeichnis noch nicht geladen –'}</option>${lv.map(l=>`<option value="${esc(l.nr)}">${esc(l.nr)} – ${esc(l.name)} (${eur(l.preis)} / ${esc(l.einheit)})</option>`).join('')}</select></label>
+    <div class="btns"><button class="btn" style="flex:1" data-a="blpNeu">＋ freie Position</button>${x.typ==='re'&&offenL?`<button class="btn main" style="flex:1" data-a="belAbr">💶 ${offenL} erfasste Leistung${offenL>1?'en':''} übernehmen</button>`:''}</div>
+    <p style="font-size:19px;margin:10px 0 0">${B.sumTxt}: <b id="belSum">${eur(belSumme(x))}</b></p>
+   </div>
+   ${x.typ==='ag'?`<label class="f" style="margin:0 4px"><span>Schlusssatz</span><textarea data-bl="schluss" rows="2">${esc(x.schluss||'')}</textarea></label>`:''}
+   <div class="btns" style="margin-top:8px"><button class="btn" style="flex:1" data-a="belSave">💾 Entwurf speichern</button><button class="btn" style="flex:1" data-a="belVorschau">👁 Vorschau</button></div>
+   <button class="btn main big" data-a="belFertig">✅ Fertigstellen und Nummer vergeben</button>
+   ${!x.neu?'<button class="btn" style="width:100%;margin-top:8px" data-a="belDel">🗑 Entwurf löschen</button>':''}
+   <p class="small muted" style="margin:8px 4px">Erst beim Fertigstellen bekommt ${x.typ==='re'?'die Rechnung':'das Angebot'} die nächste freie Nummer (${esc(belNummer(x.typ, x.datum))}) – so entstehen keine Lücken. Danach ist nichts mehr änderbar. Ins Journal der Buchhaltung kommt es über „📤 an Buchhaltung senden“.</p></main>`;
+}
+function belInput(t){ const x=belEdit; if(!x) return;
+  if(t.dataset.blp){ const [i,f]=t.dataset.blp.split(':'); const p=x.pos[+i]; if(!p) return; p[f]=t.value; const s=document.querySelector('.blpSum[data-i="'+i+'"]'); if(s) s.textContent=eur(zahl(p.menge)*zahl(p.preis)); const g=$('#belSum'); if(g) g.textContent=eur(belSumme(x)); return; }
+  const f=t.dataset.bl; if(!f) return; x[f]=t.value; if(f==='kunde'){ belAdresse(); render(true); } }
+function belFertig(){
+  const x=belEdit; if(!x.kunde){ alert('Bitte den Kunden wählen.'); return; } if(!(x.pos||[]).length){ alert('Bitte mindestens eine Position eintragen.'); return; }
+  if(x.typ==='re' && !String(x.leistungsdatum||'').trim()){ alert('Bitte das Leistungsdatum eintragen – das muss auf jeder Rechnung stehen.'); return; }
+  if(!String(x.anschrift||'').trim()){ alert('Bitte die Anschrift des Kunden eintragen.'); return; }
+  const nr=belNummer(x.typ, x.datum);
+  if(!confirm(BEL[x.typ].name+' fertigstellen?\n\nNummer: '+nr+'\nKunde: '+x.kunde+'\nBetrag: '+eur(belSumme(x))+'\n\nDanach ist nichts mehr änderbar.')) return;
+  delete x.neu; x.nr=nr; x.status='fertig'; x.fertig=nowIso(); x.betrag=belSumme(x); if(!x.betreff||x.betreff===BEL[x.typ].name) x.betreff=BEL[x.typ].name;
+  lsSpeichern('wb_belege', JSON.parse(JSON.stringify(x)));
+  if(x.typ==='re' && (x.abrIds||[]).length){ const a=abrRoh(); a.forEach(e=>{ if(x.abrIds.includes(e.id)){ e.beleg=nr; e.geaendert=nowIso(); } }); setAbr(a); }
+  view='belegDruck'; render(); window.scrollTo(0,0); toast(nr+' erstellt ✓ – jetzt „Drucken / PDF“',5000);
+}
+function epcCode(x){ return ['BCD','002','1','SCT','',BANK.name,BANK.iban,'EUR'+belSumme(x).toFixed(2),'','',x.nr].join('\n'); }
+function vBelegDruck(){
+  const x=belEdit, B=BEL[x.typ], fertig=x.status==='fertig', nr=fertig?x.nr:'(Entwurf)';
+  const pos=(x.pos||[]).map((p,i)=>`<tr><td class="c">${i+1}</td><td><b>${esc(p.titel||'')}</b>${p.text?'<br><span class="small">'+esc(p.text).replace(/\n/g,'<br>')+'</span>':''}</td><td class="c">${esc(zahlTxt(p.menge))}</td><td class="c">${esc(p.einheit||'')}</td><td class="r">${eur(p.preis)}</td><td class="r">${eur(zahl(p.menge)*zahl(p.preis))}</td></tr>`).join('');
+  const info=[[B.nrTxt,nr],['Kundennummer',x.kdnr],[B.datTxt,fmtD(x.datum)],x.typ==='re'?['Leistungsdatum',x.leistungsdatum]:['gültig bis',fmtD(x.gueltig)],['Ansprechpartner','Guido Weinand']].filter(r=>r[1]);
+  return `<div class="bar noprint"><button data-a="${fertig?'belZur':'belEditZur'}">← Zurück</button><h1>${B.ico} ${B.name} ${esc(nr)}</h1></div>
+  <div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button>${fertig&&x.typ==='ag'?'<button class="btn" data-a="agZuRe">🧾 In Rechnung umwandeln</button>':''}${fertig?'<button class="btn" data-a="belKopie">⧉ Als Vorlage kopieren</button>':''}</div>
+   <p class="muted">${fertig?'Im Druckfenster „Als PDF speichern“ wählen und als „'+esc(x.nr)+'.pdf“ im Kundenordner (11_Rechnungen bzw. 02_Angebot) ablegen.':'Vorschau – erst nach „Fertigstellen“ mit Nummer.'}</p></div>
+  <div class="report beleg">${fertig?'':'<div class="wmEntwurf">ENTWURF</div>'}
+   <div class="firm"><img class="logoc" src="${LOGO_CLAIM}" alt="WEINAND-Brandschutzschulungen – Brandschutz. Einfach sicher."></div>
+   <div class="absender">WEINAND-Brandschutzschulungen · Im Dorfpesch 10 · 54597 Schwirzheim</div>
+   <div class="blKopf"><div class="blAdr">${esc(x.anschrift||'').replace(/\n/g,'<br>')}${x.zHd?'<br>'+esc(x.zHd):''}</div><table class="blInfo">${info.map(r=>`<tr><td>${esc(r[0])}:</td><td><b>${esc(r[1])}</b></td></tr>`).join('')}</table></div>
+   <h2 class="blBetreff">${B.name} ${esc(fertig?x.nr:'')}${x.betreff&&x.betreff!==B.name?' – '+esc(x.betreff):''}</h2>
+   ${x.grundlage?`<p>Grundlage: ${esc(x.grundlage)}</p>`:''}
+   ${x.typ==='ag'?`<p>${esc(x.anrede||'')}</p><p>${esc(x.einleitung||'').replace(/\n/g,'<br>')}</p>`:''}
+   <table class="blPos"><thead><tr><th class="c">Pos.</th><th>Leistung</th><th class="c">Menge</th><th class="c">Einh.</th><th class="r">Einzelpreis</th><th class="r">Gesamtpreis</th></tr></thead>${pos}
+    <tr class="blSumme"><td colspan="5">${B.sumTxt}</td><td class="r">${eur(belSumme(x))}</td></tr></table>
+   <p>Gemäß § 19 Abs. 1 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmerregelung).</p>
+   ${x.typ==='re'?`<p>Bitte überweisen Sie den Rechnungsbetrag innerhalb von ${esc(x.ziel||10)} Tagen nach Rechnungseingang ohne Abzug unter Angabe der Rechnungsnummer auf das unten genannte Konto.</p>
+    <div class="blZahl avoid"><div>Empfänger: ${esc(BANK.anzeige)}<br>Bank: ${esc(BANK.bank)}<br>IBAN: ${ibanTxt(BANK.iban)}<br>Betrag: ${eur(belSumme(x))}<br>Verwendungszweck: ${esc(fertig?x.nr:'')}<br><span class="small">Mit dem GiroCode rechts füllt Ihre Banking-App die Überweisung automatisch aus.</span></div>${fertig?`<div style="text-align:center">${QR.svg(epcCode(x),118)}<div class="small">GiroCode</div></div>`:''}</div>`
+   :`<p>Dieses Angebot ist freibleibend und gültig bis ${esc(fmtD(x.gueltig))}. Zahlungsziel ${esc(x.ziel||10)} Tage nach Rechnungseingang ohne Abzug.</p>${x.schluss?`<p>${esc(x.schluss)}</p>`:''}`}
+   <p class="avoid" style="margin-top:18px">Mit freundlichen Grüßen<br><br><b>Guido Weinand</b><br>Brandschutzbeauftragter IHK<br>WEINAND-Brandschutzschulungen</p>
+   ${x.typ==='ag'?`<div class="avoid" style="border:1px solid #999;padding:10px;margin-top:14px"><b>Auftragserteilung</b><br>Hiermit beauftragen wir die Leistungen dieses Angebots ${esc(fertig?x.nr:'')} vom ${esc(fmtD(x.datum))}.<br><br><br>____________________________________________<br><span class="small">Ort, Datum · Unterschrift / Stempel ${esc(x.kunde)}</span></div>`:''}
+   <div class="fuss">WEINAND-Brandschutzschulungen · Guido Weinand · Im Dorfpesch 10 · 54597 Schwirzheim<br>${KONTAKT}<br>Kleinunternehmer gem. § 19 UStG · Steuernummer: ${BANK.stnr} · ${esc(BANK.bank)} · IBAN: ${ibanTxt(BANK.iban)}</div>
+  </div>`;
+}
+function vBelege(){
+  const L=belege().sort((a,b)=>(b.geaendert||'').localeCompare(a.geaendert||'')), entw=L.filter(x=>x.status!=='fertig'), fertig=L.filter(x=>x.status==='fertig');
+  const b=buha(), reOff=b?(b.rechnungen||[]).filter(reOffen):[], agOff=b?(b.angebote||[]).filter(a=>/versendet|offen/i.test(a.status||'')):[];
+  const z=x=>`<div class="item kzeile" data-a="belOpen" data-id="${x.id}"><span style="font-size:22px">${BEL[x.typ].ico}</span><div class="grow"><b>${esc(x.nr||'Entwurf')}</b> · ${esc(x.kunde)} · <b>${eur(belSumme(x))}</b><br><span class="small muted">${BEL[x.typ].name} · ${esc(fmtD(x.datum))}${x.betreff&&x.betreff!==BEL[x.typ].name?' · '+esc(x.betreff):''}${x.status==='fertig'?(x.gesendet?' · an Buchhaltung gesendet':' · <b style="color:#C1272D">noch nicht an Buchhaltung gesendet</b>'):''}</span></div><span class="pfeil">›</span></div>`;
+  return bereichKopf('Rechnungen & Angebote','💶','<button data-a="belNeuRe">＋ Rechnung</button>')+`<main>
+   <div class="btns" style="margin-bottom:10px"><button class="btn main" style="flex:1" data-a="belNeuRe">🧾 Neue Rechnung</button><button class="btn main" style="flex:1" data-a="belNeuAg">📄 Neues Angebot</button></div>
+   ${entw.length?`<div class="card"><h2 style="margin-top:0">Entwürfe (${entw.length})</h2>${entw.map(z).join('')}</div>`:''}
+   <div class="card"><h2 style="margin-top:0">In der App erstellt (${fertig.length})</h2>${fertig.map(z).join('')||'<p class="muted">Noch keine.</p>'}${belUngesendet().length?`<button class="btn" style="margin-top:8px;border-color:#C1272D;color:#C1272D" data-a="buhaSenden">📤 an Buchhaltung senden</button>`:''}</div>
+   ${b?`<div class="card"><h2 style="margin-top:0">Aus der Buchhaltung</h2><p>Offene Rechnungen: <b>${reOff.length}</b> (${eur(reOff.reduce((s,r)=>s+zahl(r.betrag),0))})${reOff.filter(reUeber).length?' · <b style="color:#C1272D">'+reOff.filter(reUeber).length+' überfällig</b>':''}<br>Offene Angebote: <b>${agOff.length}</b> (${eur(agOff.reduce((s,r)=>s+zahl(r.betrag),0))})</p>
+    ${reOff.map(r=>`<div class="item kzeile" data-a="kunde" data-n="${esc((alleKunden().find(k=>String(k.kdnr)===String(r.kdnr))||{}).name||r.kunde)}"><div class="grow"><b>${esc(r.nr)}</b> · ${esc(r.kunde)} · ${eur(r.betrag)}<br><span class="small" style="${reUeber(r)?'color:#C1272D;font-weight:700':'color:#666'}">${esc(r.status||'')}${r.faellig?' · fällig '+esc(fmtD(r.faellig)):''}</span></div><span class="pfeil">›</span></div>`).join('')}
+    <p class="small muted">Stand ${esc(b.stand||'')} – Zahlungen trägst du wie bisher in der Buchhaltung ein.</p></div>`:''}
+  </main>`;
+}
+const belUngesendet = ()=>belege().filter(x=>x.status==='fertig' && !x.gesendet);
+const buhaZuSenden = ()=>abrUngesendet().length + belUngesendet().length + abrechnung().filter(a=>a.beleg && a.uebernommen && !a.belegGemeldet).length;
+
+/* ================= 3) Dokumente je Kunde ================= */
+const kdoks = ()=>lsArr('wb_kdoks').filter(d=>!d.geloescht);
+function kdokListe(name){ try{ return (JSON.parse(localStorage.getItem('wb_kdokliste')||'{}'))[kKey(name)]||null; }catch(e){ return null; } }
+function kdokListeSetzen(akten){ const o={}; (akten||[]).forEach(a=>{ if(!a.dokumente) return; const kd=alleKunden().find(x=>a.kdnr && String(x.kdnr||'')===String(a.kdnr)); o[kKey(kd?kd.name:a.firma)]={pfad:a.pfad||'', dateien:a.dokumente, stand:nowIso()}; }); try{ localStorage.setItem('wb_kdokliste', JSON.stringify(o)); }catch(e){ console.warn('Dokumentliste zu groß', e); } }
+const DOK_ICO = n=>/\.pdf$/i.test(n)?'📕':/\.docx?$/i.test(n)?'📘':/\.xlsx?$/i.test(n)?'📗':/\.(jpe?g|png|gif|webp|heic)$/i.test(n)?'🖼':/\.(msg|eml)$/i.test(n)?'✉':'📄';
+const groesse = g=>g>1048576?(g/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(g/1024))+' KB';
+const fileUrl = (pfad, rel)=>'file:///'+(pfad+'\\'+rel).replace(/\\/g,'/').split('/').map((s,i)=>i===0?s:encodeURIComponent(s)).join('/');
+let dokKunde='';
+const sNorm = s=>String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[_\-]+/g,' ');
+function vKundeDoks(name){
+  const L=kdokListe(name), E=kdoks().filter(d=>kKey(d.kunde)===kKey(name)).sort((a,b)=>(b.datum||'').localeCompare(a.datum||''));
+  const grp={}; (L?L.dateien:[]).forEach(d=>{ const t=d.p.split('\\'); const g=t.length>1?t[0]:'(Hauptordner)'; (grp[g]=grp[g]||[]).push(d); });
+  const lap=istLaptop();
+  const zeile=d=>{ const n=d.p.split('\\').pop(), unter=d.p.split('\\').slice(1,-1).join(' › ');
+    return `<div class="item dokZ" data-such="${esc(sNorm(d.p))}" style="padding:6px 0">${DOK_ICO(n)}<div class="grow">${lap?`<a href="${esc(fileUrl(L.pfad,d.p))}" target="_blank" style="color:#C1272D;font-weight:600">${esc(n)}</a>`:esc(n)}<br><span class="small muted">${unter?esc(unter)+' · ':''}${esc(fmtD(d.d))} · ${groesse(d.g)}</span></div></div>`; };
+  return `<div class="card" id="kDoks"><h2 style="margin-top:0">📁 Dokumente${L?' ('+L.dateien.length+')':''}</h2>
+   ${E.length?`<h3 style="margin:4px 0">In der App angehängt</h3>${E.map(d=>`<div class="item"><span>${DOK_ICO(d.name)}</span><div class="grow"><a href="#" data-a="kdokOpen" data-id="${d.id}" style="color:#C1272D;font-weight:600">${esc(d.name)}</a><br><span class="small muted">${esc(fmtD(d.datum))} · ${groesse(d.groesse||0)}</span></div><button class="btn" style="width:auto;margin:0;padding:6px 10px" data-a="kdokDel" data-id="${d.id}">✕</button></div>`).join('')}`:''}
+   <button class="btn" style="margin:6px 0" data-a="kdokAdd" data-n="${esc(name)}">📎 Datei anhängen (PDF, Foto …)</button>
+   ${L?`<input type="text" id="dokSuch" placeholder="🔍 in ${L.dateien.length} Dateien der Kundenakte suchen" style="margin:8px 0" autocomplete="off">
+    ${Object.keys(grp).sort().map(g=>`<details class="dokG"><summary style="cursor:pointer;font-weight:700;padding:6px 0">📂 ${esc(g)} <span class="muted">(${grp[g].length})</span></summary>${grp[g].map(zeile).join('')}</details>`).join('')}
+    <p class="small muted" style="margin:6px 0 0">${lap?'Antippen öffnet die Datei am Laptop.':'Liste der Kundenakte vom Laptop (Stand '+esc(fmtD((L.stand||'').slice(0,10)))+'). Öffnen geht nur am Laptop – unterwegs wichtige Dateien oben anhängen.'}</p>`
+   :'<p class="small muted">Die Liste der Kundenakte kommt mit „Kundendaten fürs Tablet“.</p>'}</div>`;
+}
+async function kdokDatei(file){
+  if(!dokKunde) return; if(file.size>15*1048576){ alert('Die Datei ist größer als 15 MB – bitte verkleinern.'); return; }
+  const data=await new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file); });
+  const id='dok_'+uid(); await dbPut('fotos',{id, data});
+  lsSpeichern('wb_kdoks',{id, kunde:dokKunde, name:file.name, typ:file.type, groesse:file.size, datum:today()}); toast('Angehängt ✓'); render(true);
+}
+async function kdokOeffnen(id){ const f=await dbGet('fotos', id); if(!f){ alert('Datei nicht gefunden.'); return; } const blob=await (await fetch(f.data)).blob(); const u=URL.createObjectURL(blob); const w=window.open(u,'_blank'); if(!w){ const a=document.createElement('a'); a.href=u; a.download=(kdoks().find(d=>d.id===id)||{}).name||'datei'; a.click(); } setTimeout(()=>URL.revokeObjectURL(u), 60000); }
+
+/* ================= 6) Datenschutz & Löschfristen ================= */
+function vDatenschutz(){
+  const h=today(), altT=termine().filter(t=>!t.wdh && t.datum < addDays(h,-365)), altB=list.filter(b=>b.locked && b.datum && b.datum < addDays(h,-3650));
+  const letzteAkt=name=>[...list.filter(b=>kKey(b.kunde)===kKey(name)).map(b=>b.datum), ...belege().filter(x=>kKey(x.kunde)===kKey(name)).map(x=>x.datum), ...schulungen().filter(s=>kKey(s.kunde)===kKey(name)).map(s=>s.datum)].filter(Boolean).sort().pop()||'';
+  const inaktiv=alleKunden().filter(k=>{ const l=letzteAkt(k.name); return l && l < addDays(h,-3*365); });
+  const fr=(a,b,c)=>`<tr><td><b>${a}</b></td><td>${b}</td><td class="small">${c}</td></tr>`;
+  return bereichKopf('Datenschutz & Löschfristen','🔒')+`<main>
+   <div class="card"><h2 style="margin-top:0">Wo liegen welche Daten?</h2><table class="dsT">
+    ${fr('Diese App (Tablet / Laptop)','Kunden, Begehungen mit Fotos, Prüfobjekte, Schulungen mit Teilnehmernamen, Zeiten, Rechnungen/Angebote, Termine','Nur im Speicher dieses Geräts. Sicherungen in deinem OneDrive.')}
+    ${fr('OneDrive (W B S, Begehung_Tablet)','Kundenakten, Kundendaten-Datei, Sicherungen, Buchhaltung','Dein Microsoft-Konto.')}
+    ${fr('GitHub (weinand112.github.io)','Nur das Programm – keine Kundendaten','Öffentlich, enthält keine personenbezogenen Daten.')}</table></div>
+   <div class="card"><h2 style="margin-top:0">Aufbewahrungsfristen</h2><table class="dsT">
+    ${fr('Rechnungen, Buchungsbelege','8 Jahre','§ 147 Abs. 3 AO (seit 2025). Frist beginnt am Ende des Kalenderjahres.')}
+    ${fr('Buchhaltung, EÜR, Aufzeichnungen','10 Jahre','§ 147 Abs. 3 AO')}
+    ${fr('Angebote, Verträge, Geschäftsbriefe','6 Jahre','§ 147 Abs. 3 AO')}
+    ${fr('Begehungsberichte, Prüfprotokolle, Schulungsnachweise','keine feste gesetzliche Frist','Vorschlag: bis Ende der Betreuung + 5 Jahre (Nachweis bei Haftungsfragen). Danach löschen.')}
+    ${fr('Fotos mit erkennbaren Personen','so kurz wie möglich','Möglichst ohne Personen fotografieren; sonst nach Abschluss des Berichts entfernen.')}
+    ${fr('Kontaktdaten früherer Kunden','nach Ende der Geschäftsbeziehung','Löschen, sobald keine Aufbewahrungspflicht mehr besteht (Art. 17 DSGVO).')}</table>
+    <p class="small muted">Keine Rechtsberatung – Angaben nach bestem Wissen, Stand 2026.</p></div>
+   <div class="card"><h2 style="margin-top:0">Prüfung in der App</h2>
+    <p>${altT.length?`<b>${altT.length} Termine</b> sind älter als 1 Jahr. <button class="btn" style="width:auto;margin:4px 0" data-a="dsTermine">alte Termine löschen</button>`:'✓ Keine alten Termine.'}</p>
+    <p>${altB.length?`<b>${altB.length} abgeschlossene Begehungen</b> sind älter als 10 Jahre – prüfen und unter „Begehungen“ löschen.`:'✓ Keine Begehungen älter als 10 Jahre.'}</p>
+    <p>${inaktiv.length?`<b>${inaktiv.length} Kunden</b> ohne Aktivität seit über 3 Jahren: ${inaktiv.map(k=>esc(k.name)).join(', ')} – prüfen, ob die Daten noch gebraucht werden.`:'✓ Keine Kunden, die seit über 3 Jahren inaktiv sind.'}</p></div>
+   <div class="card"><h2 style="margin-top:0">Auskunft für einen Kunden</h2><p class="small">Wenn ein Kunde fragt, welche Daten du über ihn gespeichert hast (Art. 15 DSGVO):</p>
+    <div style="display:flex;gap:8px"><select id="dsKunde" style="flex:1"><option value="">– Kunde wählen –</option>${kundeOptionen('')}</select><button class="btn main" style="width:auto;margin:0" data-a="dsAuskunft">⬇ Datei</button></div></div>
+   <div class="card"><h2 style="margin-top:0">Verzeichnis der Verarbeitungstätigkeiten</h2><p class="small">Art. 30 DSGVO – bei regelmäßiger Verarbeitung von Kundendaten in der Regel auch für kleine Betriebe nötig. Entwurf zum Ausdrucken und Prüfen.</p>
+    <button class="btn main" data-a="dsDruck">🖨 Verzeichnis anzeigen / drucken</button>
+    <p class="small muted" style="margin-top:8px">Hinweis: Verarbeitest du für Kunden Daten ihrer Beschäftigten (z. B. Teilnehmerlisten), prüfe mit dem Kunden, ob ein Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO) nötig ist.</p></div>
+  </main>`;
+}
+function vDsDruck(){
+  const T=[['Kundenverwaltung und Kommunikation','Angebote, Verträge, Betreuung','Ansprechpartner der Kunden','Name, Funktion, Telefon, E-Mail, Anschrift','–','6 Jahre nach Vertragsende (Geschäftsbriefe)'],
+   ['Brandschutzbegehungen und Prüfungen','Erstellung von Berichten und Prüfprotokollen','Ansprechpartner, ggf. Beschäftigte auf Fotos','Namen, Unterschriften, Fotos','Auftraggeber','Ende der Betreuung + 5 Jahre (Vorschlag)'],
+   ['Schulungen und Unterweisungen','Teilnahmenachweis, Zertifikate','Beschäftigte der Kunden','Name, Vorname, Funktion, Unterschrift','Auftraggeber (Arbeitgeber)','Ende der Betreuung + 5 Jahre (Vorschlag)'],
+   ['Buchhaltung, Rechnungen','Abrechnung, steuerliche Pflichten','Kunden','Firma, Anschrift, Ansprechpartner, Beträge','Steuerberater / Finanzamt','8 bzw. 10 Jahre (§ 147 AO)'],
+   ['Termine und Zeiterfassung','Planung, Abrechnung nach Aufwand','Ansprechpartner','Name, Ort, Zeiten','–','1 Jahr bzw. mit der Rechnung']];
+  return `<div class="bar noprint"><button data-a="datenschutz">← Zurück</button><h1>Verarbeitungsverzeichnis</h1></div><div class="noprint" style="max-width:820px;margin:10px auto 0;padding:0 12px"><div class="btns"><button class="btn main" data-a="print">🖨 Drucken / PDF</button></div></div>
+  <div class="report">${kopf('Verzeichnis von Verarbeitungstätigkeiten','nach Art. 30 Abs. 1 DSGVO – ENTWURF, bitte prüfen','Stand '+esc(fmtD(today())))}
+   <table><tr><td class="k">Verantwortlicher</td><td>WEINAND-Brandschutzschulungen, Guido Weinand, Im Dorfpesch 10, 54597 Schwirzheim · info@weinand-brandschutzschulungen.de</td></tr><tr><td class="k">Datenschutzbeauftragter</td><td>nicht benannt (keine Pflicht nach § 38 BDSG bei weniger als 20 Personen, die ständig Daten verarbeiten)</td></tr></table>
+   <h4>VERARBEITUNGSTÄTIGKEITEN</h4><table><thead><tr><th>Tätigkeit</th><th>Zweck</th><th>Betroffene</th><th>Daten</th><th>Empfänger</th><th>Löschfrist</th></tr></thead>${T.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')}</table>
+   <h4>TECHNISCHE UND ORGANISATORISCHE MASSNAHMEN (bitte abhaken)</h4>
+   <table>${['Geräte (Laptop, Tablet) mit PIN/Passwort gesperrt','Microsoft-/OneDrive-Konto mit Zwei-Faktor-Anmeldung','Regelmäßige Sicherung (automatisch am Laptop, „💾 Sichern“ am Tablet)','Sicherungen mit Passwort, wenn sie das eigene OneDrive verlassen','Keine Kundendaten auf GitHub oder in öffentlichen Ordnern','Fotos möglichst ohne erkennbare Personen','Löschfristen einmal im Jahr prüfen (App: Datenschutz & Löschfristen)'].map(x=>`<tr><td style="width:26px;font-size:16px">☐</td><td>${esc(x)}</td></tr>`).join('')}</table>
+   <div class="sigs avoid"><div><br>Ort, Datum</div><div>Guido Weinand<br>Verantwortlicher</div></div>${FUSS}</div>`;
+}
+async function dsAuskunft(name){
+  if(!name){ alert('Bitte einen Kunden wählen.'); return; } const k=kKey(name), m=x=>kKey(x.kunde)===k;
+  const o={erstellt:nowIso(), kunde:name, hinweis:'Auskunft nach Art. 15 DSGVO – alle in der WBS-App gespeicherten Daten zu diesem Kunden (ohne Fotos).',
+    kundenstamm:kundenListe().filter(x=>kKey(x.firma)===k), begehungen:list.filter(m).map(b=>{ const c=Object.assign({},b); delete c.fotos; return c; }), pruefobjekte:objekte.filter(m),
+    aufgaben:aufgaben().filter(m), termine:termine().filter(m), zeiten:zeiten().filter(m), schulungen:schulungen().filter(m), rechnungen_angebote:belege().filter(m), abrechnung:abrechnung().filter(m), dokumente:kdoks().filter(m).map(d=>d.name)};
+  download(('Auskunft_'+name+'_'+today()).replace(/[^\wäöüÄÖÜß.-]+/g,'_')+'.json', JSON.stringify(o,null,1)); toast('Datei gespeichert');
 }
 
 /* ================= Kalender & Fristen: alles mit Datum an einer Stelle + eigene Termine (wb_termine) ================= */
 function tmRoh(){ try{ return JSON.parse(localStorage.getItem('wb_termine')||'[]'); }catch(e){ return []; } }
 const termine = ()=>tmRoh().filter(t=>!t.geloescht);
 function setTermine(a){ localStorage.setItem('wb_termine', JSON.stringify(a)); }
-const KAL_TYP = {termin:['📅','Termin'], begehung:['📋','Begehung'], pruefung:['🧯','Prüffrist'], mangel:['⚠','Mangel-Frist'], aufgabe:['✅','Aufgabe'], rechnung:['💶','Rechnung fällig'], angebot:['📄','Angebot gültig bis']};
+const KAL_TYP = {termin:['📅','Termin'], begehung:['📋','Begehung'], pruefung:['🧯','Prüffrist'], mangel:['⚠','Mangel-Frist'], aufgabe:['✅','Aufgabe'], rechnung:['💶','Rechnung fällig'], angebot:['📄','Angebot gültig bis'], schulung:['🎓','Schulung'], wiederholung:['🔁','Schulung wiederholen']};
 function kalEintraege(){
   const E=[], h=today();
-  termine().forEach(t=>E.push({d:t.datum, z:t.zeit||'', typ:'termin', txt:t.text, kunde:t.kunde||'', a:'tmOpen', id:t.id, ort:t.ort||''}));
+  termine().forEach(t=>terminTermine(t).forEach((d,k)=>E.push({d, z:t.zeit||'', typ:'termin', txt:t.text, kunde:t.kunde||'', a:'tmOpen', id:t.id, ort:t.ort||'', notiz:t.notiz||'', wdh:t.wdh||'', wdhBis:t.wdhBis||'', serie:!!t.wdh, erste:k===0})));
+  schulungen().forEach(s=>{ if(s.status!=='durchgefuehrt' && s.datum) E.push({d:s.datum, typ:'schulung', txt:schArt(s).name+((s.teilnehmer||[]).length?' ('+s.teilnehmer.length+' Teilnehmer)':''), kunde:s.kunde, a:'schOpen', id:s.id, ort:s.ort||''});
+    const w=schNaechste(s); if(w) E.push({d:w, typ:'wiederholung', txt:schArt(s).name+' wiederholen (zuletzt '+fmtD(s.datum)+')', kunde:s.kunde, a:'schOpen', id:s.id}); });
+  { const bb=buha()||{}, reNr=(bb.rechnungen||[]).map(r=>r.nr), agNr=(bb.angebote||[]).map(r=>r.nr);
+    belege().filter(x=>x.status==='fertig').forEach(x=>{ if(x.typ==='re' && !reNr.includes(x.nr)) E.push({d:addDays(x.datum, +x.ziel||10), typ:'rechnung', txt:x.nr+' · '+eur(belSumme(x))+' – Zahlungseingang prüfen', kunde:x.kunde, a:'belOpen', id:x.id});
+      if(x.typ==='ag' && x.gueltig && !agNr.includes(x.nr)) E.push({d:x.gueltig, typ:'angebot', txt:x.nr+' · '+eur(belSumme(x))+' – nachfassen', kunde:x.kunde, a:'belOpen', id:x.id}); }); }
   list.filter(b=>!b.locked && b.datum && b.datum>=h).forEach(b=>E.push({d:b.datum, typ:'begehung', txt:'Begehung '+(b.anlass||''), kunde:b.kunde||'', a:'open', id:b.id}));
   objekte.forEach(o=>{ const n=oNext(o); if(n) E.push({d:n, typ:'pruefung', txt:(ARTEN[o.art]?ARTEN[o.art].name:'Prüfung')+' '+o.nr+(o.standort?' – '+o.standort:''), kunde:o.kunde, a:'oOpenG', id:o.id}); });
   list.filter(b=>!isSuperseded(b)).forEach(b=>(b.maengel||[]).forEach((m,i)=>{ if(isMangel(m) && m.status!=='geprueft' && m.frist) E.push({d:m.frist, typ:'mangel', txt:'Mangel Nr. '+m.nr+': '+String(m.text||'').slice(0,80), kunde:b.kunde||'', a:'openM', id:b.id, i}); }));
@@ -1999,6 +2485,7 @@ function kalEintraege(){
   const b=buha(); if(b){ (b.rechnungen||[]).filter(r=>reOffen(r)&&r.faellig).forEach(r=>E.push({d:r.faellig, typ:'rechnung', txt:r.nr+' · '+eur(r.betrag)+' – Zahlungseingang prüfen', kunde:r.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(r.kdnr))||{}).name||r.kunde}));
     (b.angebote||[]).filter(g=>/versendet|offen/i.test(g.status||'')&&g.gueltig).forEach(g=>E.push({d:g.gueltig, typ:'angebot', txt:g.nr+' · '+eur(g.betrag)+' – nachfassen', kunde:g.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(g.kdnr))||{}).name||g.kunde})); }
   E.forEach(e=>{ e.rot = e.d<h && e.typ!=='termin' && e.typ!=='begehung'; if(!e.n) e.n=e.kunde; });
+  // Rechnungen aus der App, die schon im Journal stehen, kommen von dort – Angebote ohne Datum nicht doppelt
   return E.sort((x,y)=>(x.d+(x.z||'99')).localeCompare(y.d+(y.z||'99')));
 }
 let kalModus='liste', kalTyp='', kalMonat='', kalTag='';
@@ -2007,7 +2494,7 @@ function kalZeile(e){
   const [ico,lab]=KAL_TYP[e.typ]||['•',''];
   return `<div class="item kzeile" data-a="${e.a}" ${e.id?`data-id="${e.id}"`:''} ${e.i!=null?`data-i="${e.i}"`:''} ${e.n?`data-n="${esc(e.n)}"`:''} style="cursor:pointer">
    <span style="font-size:22px;flex:none;width:30px;text-align:center">${ico}</span>
-   <div class="grow"><b${e.rot?' style="color:#C1272D"':''}>${esc(e.txt)}</b><br><span class="small ${e.rot?'':'muted'}" style="${e.rot?'color:#C1272D;font-weight:700':''}">${esc(lab)}${e.z?' · '+esc(e.z)+' Uhr':''}${e.kunde?' · '+esc(e.kunde):''}${e.ort?' · '+esc(e.ort):''}${e.rot?' · überfällig seit '+esc(fmtD(e.d)):''}</span></div><span class="pfeil">›</span></div>`;
+   <div class="grow"><b${e.rot?' style="color:#C1272D"':''}>${esc(e.txt)}</b><br><span class="small ${e.rot?'':'muted'}" style="${e.rot?'color:#C1272D;font-weight:700':''}">${esc(lab)}${e.wdh?' · 🔁 '+esc(WDH[e.wdh]):''}${e.z?' · '+esc(e.z)+' Uhr':''}${e.kunde?' · '+esc(e.kunde):''}${e.ort?' · '+esc(e.ort):''}${e.rot?' · überfällig seit '+esc(fmtD(e.d)):''}</span></div><span class="pfeil">›</span></div>`;
 }
 const tagTitel = d=>{ const x=new Date(d+'T12:00:00'), h=today(); return (d===h?'Heute · ':d===addDays(h,1)?'Morgen · ':'')+WT[x.getDay()]+', '+fmtD(d); };
 function vKalender(){
@@ -2047,6 +2534,7 @@ function vTermin(){
    <label class="f"><span>Was? *</span>${inp('text','z. B. Übergabe Brandschutzordner')}</label>
    <div class="row2"><label class="f"><span>Datum *</span>${inp('datum','','date')}</label><label class="f"><span>Uhrzeit (optional)</span>${inp('zeit','','time')}</label></div>
    <div class="row2"><label class="f"><span>Kunde (optional)</span><select data-tm="kunde"><option value="">– kein Kunde –</option>${alleKunden().map(k=>`<option ${kKey(k.name)===kKey(t.kunde)?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label><label class="f"><span>Ort (optional)</span>${inp('ort')}</label></div>
+   <div class="row2"><label class="f"><span>Wiederholen</span><select data-tm="wdh">${Object.entries(WDH).map(([k,v])=>`<option value="${k}" ${(t.wdh||'')===k?'selected':''}>${v}</option>`).join('')}</select></label><label class="f"><span>Wiederholen bis (optional)</span>${inp('wdhBis','','date')}</label></div>
    <label class="f"><span>Notiz</span><textarea data-tm="notiz" rows="3">${esc(t.notiz||'')}</textarea></label></div>
    <button class="btn main big" data-a="tmSave">💾 Speichern</button>
    ${!t.neu?`<div class="btns"><button class="btn" style="flex:1" data-a="tmIcs">📲 In Handy-Kalender</button>${t.kunde?`<button class="btn" style="flex:1" data-a="kunde" data-n="${esc(t.kunde)}">👥 Zum Kunden</button>`:''}</div><button class="btn" style="width:100%;margin-top:8px" data-a="tmDel">🗑 Termin löschen</button>`:''}</main>`;
@@ -2058,7 +2546,7 @@ function icsText(E){
   const ev=E.map(e=>{ const [ico,lab]=KAL_TYP[e.typ]||['','']; let zeit;
     if(e.z){ const s=d8(e.d)+'T'+e.z.replace(':','')+'00', ende=new Date(e.d+'T'+e.z+':00'); ende.setHours(ende.getHours()+1); const p=n=>String(n).padStart(2,'0'); zeit=`DTSTART:${s}\r\nDTEND:${ende.getFullYear()}${p(ende.getMonth()+1)}${p(ende.getDate())}T${p(ende.getHours())}${p(ende.getMinutes())}00`; }
     else zeit=`DTSTART;VALUE=DATE:${d8(e.d)}\r\nDTEND;VALUE=DATE:${d8(addDays(e.d,1))}`;
-    return `BEGIN:VEVENT\r\nUID:${(e.id||'x')+'-'+e.typ+'-'+d8(e.d)+(e.i!=null?'-'+e.i:'')}@weinand-begehung\r\nDTSTAMP:${st}\r\n${zeit}\r\nSUMMARY:${z((e.typ==='termin'?'':lab+': ')+e.txt+(e.kunde?' ('+e.kunde+')':''))}\r\n${e.ort?'LOCATION:'+z(e.ort)+'\r\n':''}${e.notiz?'DESCRIPTION:'+z(e.notiz)+'\r\n':''}END:VEVENT`; });
+    return `BEGIN:VEVENT\r\nUID:${(e.id||'x')+'-'+e.typ+'-'+d8(e.d)+(e.i!=null?'-'+e.i:'')}@weinand-begehung\r\nDTSTAMP:${st}\r\n${zeit}\r\nSUMMARY:${z((e.typ==='termin'?'':lab+': ')+e.txt+(e.kunde?' ('+e.kunde+')':''))}\r\n${e.ort?'LOCATION:'+z(e.ort)+'\r\n':''}${e.notiz?'DESCRIPTION:'+z(e.notiz)+'\r\n':''}${e.wdh?'RRULE:'+({w:'FREQ=WEEKLY',m:'FREQ=MONTHLY',q:'FREQ=MONTHLY;INTERVAL=3',j:'FREQ=YEARLY'})[e.wdh]+(e.wdhBis?';UNTIL='+d8(e.wdhBis):'')+'\r\n':''}END:VEVENT`; });
   return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//${FIRMA}//Begehungs-App//DE\r\nCALSCALE:GREGORIAN\r\n${ev.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
 }
 function icsLaden(name, E){ const blob=new Blob([icsText(E)],{type:'text/calendar;charset=utf-8'}), l=document.createElement('a'); l.href=URL.createObjectURL(blob); l.download=name; document.body.appendChild(l); l.click(); setTimeout(()=>{URL.revokeObjectURL(l.href); l.remove();},1500); }
@@ -2625,13 +3113,66 @@ document.addEventListener('click', async e=>{
     case 'kalTyp': kalTyp=b.dataset.v; render(true); break;
     case 'kalMon': kalMonat=b.dataset.v; render(true); break;
     case 'kalTag': kalTag=b.dataset.v; render(true); setTimeout(()=>{ const c=document.querySelectorAll('main .card')[1]; if(c) c.scrollIntoView({behavior:'smooth',block:'nearest'}); },50); break;
-    case 'kalIcs': { const h=today(), E=kalEintraege().filter(e=>e.d>=h || e.rot); if(!E.length){ alert('Keine Einträge.'); break; } icsLaden('Fristen_WEINAND_'+h+'.ics', E.map(e=>e.rot?Object.assign({},e,{d:h, txt:'ÜBERFÄLLIG: '+e.txt}):e)); toast('Kalenderdatei gespeichert – öffnen, dann „Importieren“ bzw. „Hinzufügen“',5000); break; }
+    case 'kalIcs': { const h=today(), E=kalEintraege().filter(e=>e.serie ? e.erste : (e.d>=h || e.rot)); if(!E.length){ alert('Keine Einträge.'); break; } icsLaden('Fristen_WEINAND_'+h+'.ics', E.map(e=>e.rot?Object.assign({},e,{d:h, txt:'ÜBERFÄLLIG: '+e.txt}):e)); toast('Kalenderdatei gespeichert – öffnen, dann „Importieren“ bzw. „Hinzufügen“',5000); break; }
     case 'tmNeu': tmNeu(b.dataset.v||'', b.dataset.n||''); break;
     case 'tmOpen': tmOeffnen(b.dataset.id); break;
     case 'tmAbbr': tmEdit=null; view=tmZurueck==='termin'?'kalender':(tmZurueck||'kalender'); render(); break;
     case 'tmSave': tmSpeichern(); break;
     case 'tmDel': { if(!confirm('Termin löschen?')) break; const id=tmEdit.id; setTermine(tmRoh().filter(x=>x.id!==id).concat([{id, geloescht:true, geaendert:nowIso()}])); tmEdit=null; view='kalender'; render(); toast('Gelöscht'); break; }
-    case 'tmIcs': { const t=tmEdit; icsLaden('Termin_'+t.datum+'.ics', [{d:t.datum, z:t.zeit, typ:'termin', txt:t.text, kunde:t.kunde, ort:t.ort, notiz:t.notiz, id:t.id}]); toast('Kalenderdatei gespeichert – öffnen zum Übernehmen',4000); break; }
+    case 'tmIcs': { const t=tmEdit; icsLaden('Termin_'+t.datum+'.ics', [{d:t.datum, z:t.zeit, typ:'termin', txt:t.text, kunde:t.kunde, ort:t.ort, notiz:t.notiz, id:t.id, wdh:t.wdh||'', wdhBis:t.wdhBis||''}]); toast('Kalenderdatei gespeichert – öffnen zum Übernehmen',4000); break; }
+    /* --- v4.0 --- */
+    case 'sichEinrichten': e.preventDefault(); await autoSichEinrichten(); render(true); break;
+    case 'sichFrei': { const ok=await autoSichern(true, true); render(true); if(ok) toast('Automatische Sicherung läuft wieder ✓'); break; }
+    case 'zeiten': zEdit=null; view='zeiten'; render(); window.scrollTo(0,0); break;
+    case 'zStart': { const s=$('#zKunde'); zKunde=s?s.value:''; zeitStart(zKunde); break; }
+    case 'zStartK': zeitStart(b.dataset.n); break;
+    case 'zStopp': zeitStopp(false); break;
+    case 'zOpen': zOeffnen(b.dataset.id); break;
+    case 'zNeu': zNeu(''); break;
+    case 'zNeuK': zNeu(b.dataset.n); break;
+    case 'zSave': zSpeichern(); break;
+    case 'zDel': if(confirm('Diese Zeit löschen?')){ lsLoeschen('wb_zeiten', zEdit.id); zEdit=null; view='zeiten'; render(); toast('Gelöscht'); } break;
+    case 'zAbr': zeitAbrechnen(b.dataset.n); break;
+    case 'schulungen': schEdit=null; view='schulungen'; render(); window.scrollTo(0,0); break;
+    case 'schNeu': schNeu(''); break;
+    case 'schNeuK': schNeu(b.dataset.n); break;
+    case 'schOpen': schOeffnen(b.dataset.id); break;
+    case 'schOpenEdit': view='schulung'; render(); break;
+    case 'schZur': { if(schEdit && schEdit.dirty && confirm('Änderungen speichern?')) schSpeichern(true); const z=schZurueck; schEdit=null; if(z==='kunde'&&schZurueck){ view='kunde'; } else view=['kunde','kalender','aufgaben','start'].includes(z)?z:'schulungen'; render(); break; }
+    case 'schSave': schSpeichern(false); break;
+    case 'schDel': if(confirm('Schulung „'+schArt(schEdit).name+'“ löschen?')){ lsLoeschen('wb_schulungen', schEdit.id); schEdit=null; view='schulungen'; render(); toast('Gelöscht'); } break;
+    case 'schDruck': if(schSpeichern(true)){ schDruckModus=b.dataset.v; view='schDruck'; render(); window.scrollTo(0,0); } break;
+    case 'tnNeu': schEdit.teilnehmer.push({id:uid(), name:'', vorname:'', funktion:'', gruppe:'', teil:false}); schEdit.dirty=true; render(true); { const f=document.querySelectorAll('[data-tn$=":name"]'); if(f.length) f[f.length-1].focus(); } break;
+    case 'tnDel': schEdit.teilnehmer.splice(i,1); schEdit.dirty=true; render(true); break;
+    case 'tnAlle': schEdit.teilnehmer.forEach(t=>t.teil=true); schEdit.dirty=true; render(true); break;
+    case 'tnVorige': { const v=schulungen().filter(x=>x.id!==schEdit.id && kKey(x.kunde)===kKey(schEdit.kunde) && (x.teilnehmer||[]).length).sort((a,c)=>(c.datum||'').localeCompare(a.datum||''))[0]; if(v){ schEdit.teilnehmer=v.teilnehmer.map(t=>({id:uid(), name:t.name, vorname:t.vorname, funktion:t.funktion, gruppe:'', teil:false})); schEdit.dirty=true; render(true); } break; }
+    case 'tnPaste': { const t=$('#tnPaste'); const L=lines(t?t.value:''); L.forEach(l=>{ const p=l.split(/\t|;|,/).map(x=>x.trim()); if(/^\d+$/.test(p[0]||'')) p.shift(); if(p[0]) schEdit.teilnehmer.push({id:uid(), name:p[0]||'', vorname:p[1]||'', funktion:p[2]||'', gruppe:p[3]||'', teil:false}); }); schEdit.dirty=true; render(true); toast(L.length+' Namen eingefügt'); break; }
+    case 'belege': belEdit=null; view='belege'; render(); window.scrollTo(0,0); break;
+    case 'belNeuRe': belNeu('re',''); break;
+    case 'belNeuAg': belNeu('ag',''); break;
+    case 'belNeuReK': belNeu('re', b.dataset.n); break;
+    case 'belNeuAgK': belNeu('ag', b.dataset.n); break;
+    case 'belOpen': belOeffnen(b.dataset.id); break;
+    case 'belZur': { const z=belZurueck; belEdit=null; view=['kunde','kalender','start'].includes(z)?z:'belege'; render(); break; }
+    case 'belEditZur': view='beleg'; render(); break;
+    case 'belSave': belSpeichern(false); break;
+    case 'belVorschau': if(belSpeichern(true)){ view='belegDruck'; render(); window.scrollTo(0,0); } break;
+    case 'belFertig': belFertig(); break;
+    case 'belDel': if(confirm('Entwurf löschen?')){ lsLoeschen('wb_belege', belEdit.id); belEdit=null; view='belege'; render(); toast('Gelöscht'); } break;
+    case 'belAbr': belLeistungenUebernehmen(); break;
+    case 'blpNeu': belEdit.pos.push({titel:'', text:'', menge:'1', einheit:'Pausch.', preis:''}); render(true); break;
+    case 'blpDel': belEdit.pos.splice(i,1); render(true); break;
+    case 'blpHoch': if(i>0){ const p=belEdit.pos; [p[i-1],p[i]]=[p[i],p[i-1]]; render(true); } break;
+    case 'agZuRe': { const a=belEdit; belNeu('re', a.kunde, {pos:JSON.parse(JSON.stringify(a.pos)), grundlage:'Angebot '+a.nr+' vom '+fmtD(a.datum), betreff:a.betreff&&a.betreff!=='Angebot'?a.betreff:'Rechnung', anschrift:a.anschrift, zHd:a.zHd, kdnr:a.kdnr}); break; }
+    case 'belKopie': { const a=belEdit; belNeu(a.typ, a.kunde, {pos:JSON.parse(JSON.stringify(a.pos)), betreff:a.betreff, anschrift:a.anschrift, zHd:a.zHd, kdnr:a.kdnr, einleitung:a.einleitung||'', schluss:a.schluss||'', anrede:a.anrede||''}); break; }
+    case 'kDokSprung': { const el=document.getElementById('kDoks'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); break; }
+    case 'kdokAdd': dokKunde=b.dataset.n; $('#kdokIn').click(); break;
+    case 'kdokOpen': e.preventDefault(); await kdokOeffnen(b.dataset.id); break;
+    case 'kdokDel': { const d=kdoks().find(x=>x.id===b.dataset.id); if(d && confirm('„'+d.name+'“ aus der App entfernen?\n(Die Datei in der Kundenakte am Laptop bleibt unberührt.)')){ lsLoeschen('wb_kdoks', d.id); try{ await dbDel('fotos', d.id); }catch(x){} render(true); } break; }
+    case 'datenschutz': e.preventDefault(); view='datenschutz'; render(); window.scrollTo(0,0); break;
+    case 'dsDruck': view='dsDruck'; render(); window.scrollTo(0,0); break;
+    case 'dsAuskunft': { const s=$('#dsKunde'); await dsAuskunft(s?s.value:''); break; }
+    case 'dsTermine': { const g=addDays(today(),-365), alt=termine().filter(t=>!t.wdh && t.datum<g); if(alt.length && confirm(alt.length+' Termine, die älter als 1 Jahr sind, endgültig löschen?')){ const a=tmRoh().filter(t=>!alt.some(x=>x.id===t.id)).concat(alt.map(t=>({id:t.id, geloescht:true, geaendert:nowIso()}))); setTermine(a); render(true); toast('Gelöscht'); } break; }
     case 'lager': lgEdit=null; lgBestell=null; view='lager'; render(); window.scrollTo(0,0); break;
     case 'lgF': lgFilter=b.dataset.v; render(true); break;
     case 'lgNeu': lgNeuArtikel(); break;
@@ -2824,6 +3365,9 @@ document.addEventListener('change', async e=>{
   const t = e.target;
   if(t.dataset && t.dataset.auf){ const a=aufRoh(); const x=a.find(z=>z.id===t.dataset.auf); if(x){ x.erledigt=t.checked; x.geaendert=nowIso(); setAufgaben(a); if(t.checked) toast('Erledigt ✓'); setTimeout(()=>render(true), t.checked?400:0); } return; }
   if(t.id==='lgFotoCam'||t.id==='lgFotoIn'){ const fl=t.files&&t.files[0]; t.value=''; if(fl) await lgFotoDatei(fl); return; }
+  if(t.id==='kdokIn'){ const fl=[...(t.files||[])]; t.value=''; for(const f of fl) await kdokDatei(f); return; }
+  if(t.dataset && t.dataset.tnteil!=null && schEdit){ const x=schEdit.teilnehmer[+t.dataset.tnteil]; if(x){ x.teil=t.checked; schEdit.dirty=true; } return; }
+  if(t.id==='belLv' && t.value && belEdit){ const l=((buha()||{}).lv||[]).find(x=>x.nr===t.value); if(l){ belEdit.pos.push({titel:l.name, text:l.text&&l.text!==l.name?l.text:'', menge:'1', einheit:l.einheit||'', preis:zahlTxt(l.preis)}); render(true); } return; }
   if(t.dataset.a==='erg'){ markChange(); cur.ergebnis=t.value; logIt('Gesamtergebnis: '+t.value); await flushSave(); render(true); }
   if(t.dataset.a==='tbsel' && t.value){ applyTB(+t.dataset.i, t.value); return; }
   if(t.dataset.a==='newFrom' && t.value){ newFromKunde(t.value); return; }
@@ -2847,6 +3391,10 @@ document.addEventListener('input', e=>{
   if(view==='kundeSchnell' && kEdit){ kEditInput(t); return; }
   if(view==='abr' && abrEdit){ abrInput(t); return; }
   if(view==='termin' && tmEdit && t.dataset.tm){ tmEdit[t.dataset.tm]=t.value; return; }
+  if(view==='zeit' && zEdit && t.dataset.ze){ zEdit[t.dataset.ze]=t.value; return; }
+  if(view==='schulung' && schEdit && (t.dataset.sch||t.dataset.tn)){ schInput(t); return; }
+  if(view==='beleg' && belEdit && (t.dataset.bl||t.dataset.blp)){ belInput(t); return; }
+  if(t.id==='dokSuch'){ const q=sNorm(t.value.trim()); document.querySelectorAll('.dokZ').forEach(z=>{ z.style.display=!q||z.dataset.such.includes(q)?'':'none'; }); document.querySelectorAll('.dokG').forEach(g=>{ if(q) g.open=[...g.querySelectorAll('.dokZ')].some(z=>z.style.display!=='none'); }); return; }
   if(view==='lgArt' && lgEdit && t.dataset.lg){ lgEdit[t.dataset.lg]=t.value; if(t.tagName==='SELECT') render(true); return; }
   if(view==='lgEntn' && lgEntn && t.dataset.le){ lgEntn[t.dataset.le]=t.type==='checkbox'?t.checked:t.value; if(t.dataset.le==='artId'){ const a=lager().find(x=>x.id===t.value); lgEntn.abrechnen=!!(a&&(a.vk!==''||a.lvnr)); } if(t.tagName==='SELECT'||t.type==='checkbox'||t.dataset.le==='menge'){ const p=t.selectionStart; render(true); if(t.dataset.le==='menge'){ const m=document.querySelector('[data-le="menge"]'); if(m){ m.focus(); try{ m.setSelectionRange(p,p); }catch(e){} } } } return; }
   if(view==='lgBestellen' && lgBestell){ if(t.dataset.lgb){ lgBestell[t.dataset.lgb]=zahl(t.value); const a=lager().find(x=>x.id===t.dataset.lgb); if(a) lgSumNeu(a.lieferant||'ohne Lieferant'); return; } if(t.dataset.lgmail){ const o=liefRoh(); o[t.dataset.lgmail]=Object.assign(o[t.dataset.lgmail]||{}, {mail:t.value.trim()}); setLief(o); return; } if(t.id==='lgDazu' && t.value){ const a=lager().find(x=>x.id===t.value); lgBestell[t.value]=zahl(a&&a.bestellMenge)||1; render(true); return; } }
@@ -2903,6 +3451,9 @@ document.addEventListener('input', e=>{
   render();
   hashOpen();
   kdBereit=true; autoKundendaten();
+  setTimeout(()=>autoSichern(false).catch(()=>{}), 4000);
+  setInterval(()=>autoSichern(false).catch(()=>{}), 5*60*1000);
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') autoSichern(false).catch(()=>{}); });
 })();
 window.addEventListener('hashchange', hashOpen);
 </script>
