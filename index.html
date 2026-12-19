@@ -197,7 +197,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '4.0';
+const APPVER = '4.1';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -1335,6 +1335,7 @@ async function importMulti(o){
   if(Array.isArray(o.lager)){ for(const e of o.lager) if(e&&e.foto&&fotos[e.foto]) await dbPut('fotos',{id:e.foto,data:fotos[e.foto]}); const a=lagerRoh(); o.lager.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setLager(a); }
   if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(e=>{ if(!e||!e.id) return; const i=a.findIndex(x=>x.id===e.id); if(i<0){ a.push(e); aufN++; } else if((e.geaendert||'')>(a[i].geaendert||'')){ a[i]=e; aufN++; } }); setTermine(a); }
   if(Array.isArray(o.kdoks)) for(const d of o.kdoks) if(d&&d.id&&fotos[d.id]&&!(await dbGet('fotos',d.id))) await dbPut('fotos',{id:d.id,data:fotos[d.id]});
+  if(o.kalQuitt && typeof o.kalQuitt==='object') localStorage.setItem('wb_kalQuitt', JSON.stringify(Object.assign({}, o.kalQuitt, kalQuittRoh())));
   aufN += lsMerge('wb_zeiten', o.zeiten) + lsMerge('wb_schulungen', o.schulungen) + lsMerge('wb_belege', o.belege) + lsMerge('wb_kdoks', o.kdoks);
   if(Array.isArray(o.lagerbew)){ const a=lgBewRoh(); o.lagerbew.forEach(e=>{ if(e&&e.id&&!a.some(x=>x.id===e.id)) a.push(e); }); localStorage.setItem('wb_lagerbew', JSON.stringify(a)); }
   if(o.lieferanten && typeof o.lieferanten==='object') setLief(Object.assign({}, o.lieferanten, liefRoh()));
@@ -1932,7 +1933,7 @@ function adrTeile(s){ const z=String(s||'').split(/\n|,\s*(?=\d{5}\s)/).map(x=>x
 function kdnrVon(name){ const k=alleKunden().find(x=>kKey(x.name)===kKey(name)); return k&&k.kdnr?String(k.kdnr):''; }
 const reOffen = r=>!/bezahlt|storniert|erledigt/i.test(r.status||'') && !/^ja/i.test(r.storniert||'');
 const reUeber = r=>reOffen(r) && r.faellig && r.faellig<today();
-const agNachfassen = a=>/versendet|offen/i.test(a.status||'') && a.gueltig && a.gueltig<today();
+const agNachfassen = a=>/versendet|offen/i.test(a.status||'') && a.gueltig && a.gueltig<today() && !kalQuittiert({typ:'angebot', d:a.gueltig, txt:a.nr});
 function rechnungenVon(kdnr){ const b=buha(); return b&&kdnr?(b.rechnungen||[]).filter(r=>String(r.kdnr)===String(kdnr)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||'')):[]; }
 function angeboteVon(kdnr){ const b=buha(); return b&&kdnr?(b.angebote||[]).filter(r=>String(r.kdnr)===String(kdnr)).sort((x,y)=>(y.datum||'').localeCompare(x.datum||'')):[]; }
 const abrOffen = ()=>abrechnung().filter(a=>!a.uebernommen);
@@ -2043,7 +2044,7 @@ function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCod
 const istLaptop = ()=>location.protocol==='file:';
 
 /* ================= 1) Datensicherung ================= */
-const SICH_LS = ['wb_aufgaben','wb_abrechnung','wb_lager','wb_termine','wb_kplaene','wb_kunden_eigen','wb_zeiten','wb_schulungen','wb_belege','wb_kdoks'];
+const SICH_LS = ['wb_aufgaben','wb_abrechnung','wb_lager','wb_termine','wb_kplaene','wb_kunden_eigen','wb_zeiten','wb_schulungen','wb_belege','wb_kdoks','wb_kalQuitt'];
 const sichSig = ()=>hashStr(list.map(b=>b.id+':'+(b.updated||0)).join(',')+'|'+objekte.map(o=>o.id+':'+(o.updated||0)).join(',')+'|'+SICH_LS.map(k=>localStorage.getItem(k)||'').join('|'));
 async function sicherungsDaten(){
   await flushSave();
@@ -2053,7 +2054,7 @@ async function sicherungsDaten(){
   for(const b of all) for(const id of fids(b)) await add(id);
   for(const a of lager()) if(a.foto) await add(a.foto);
   for(const d of kdoks()) await add(d.id);
-  return {all, fotos, payload:{app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh(), zeiten:lsArr('wb_zeiten'), schulungen:lsArr('wb_schulungen'), belege:lsArr('wb_belege'), kdoks:lsArr('wb_kdoks')}};
+  return {all, fotos, payload:{app:'weinand-begehung', v:2, multi:true, appver:APPVER, exportiert:nowStamp(), anzahl:all.length, anzahlFotos:Object.keys(fotos).length, begehungen:all, fotos, objekte, kundenEigen:kundenEigen(), kplaene:kpa, aufgaben:aufRoh(), abrechnung:abrRoh(), lager:lagerRoh(), lagerbew:lgBewRoh(), lieferanten:liefRoh(), termine:tmRoh(), zeiten:lsArr('wb_zeiten'), schulungen:lsArr('wb_schulungen'), belege:lsArr('wb_belege'), kdoks:lsArr('wb_kdoks'), kalQuitt:kalQuittRoh()}};
 }
 async function gesichertMarkieren(all){
   const now=Date.now(); for(const b of all){ b.lastExport=now; try{ await dbPut('begehungen', b); }catch(e){} }
@@ -2470,7 +2471,11 @@ function tmRoh(){ try{ return JSON.parse(localStorage.getItem('wb_termine')||'[]
 const termine = ()=>tmRoh().filter(t=>!t.geloescht);
 function setTermine(a){ localStorage.setItem('wb_termine', JSON.stringify(a)); }
 const KAL_TYP = {termin:['📅','Termin'], begehung:['📋','Begehung'], pruefung:['🧯','Prüffrist'], mangel:['⚠','Mangel-Frist'], aufgabe:['✅','Aufgabe'], rechnung:['💶','Rechnung fällig'], angebot:['📄','Angebot gültig bis'], schulung:['🎓','Schulung'], wiederholung:['🔁','Schulung wiederholen']};
-function kalEintraege(){
+function kalQuittRoh(){ try{ return JSON.parse(localStorage.getItem('wb_kalQuitt')||'{}'); }catch(e){ return {}; } }
+const kalKey = e=>[e.typ, e.id||'', e.i!=null?e.i:'', e.d, String(e.txt||'').split(' · ')[0]].join('|');
+const kalQuittiert = e=>!!kalQuittRoh()[kalKey(e)];
+function kalQuitt(k, an){ const Q=kalQuittRoh(); if(an) Q[k]=nowIso(); else delete Q[k]; localStorage.setItem('wb_kalQuitt', JSON.stringify(Q)); }
+function kalEintraege(alleQ){
   const E=[], h=today();
   termine().forEach(t=>terminTermine(t).forEach((d,k)=>E.push({d, z:t.zeit||'', typ:'termin', txt:t.text, kunde:t.kunde||'', a:'tmOpen', id:t.id, ort:t.ort||'', notiz:t.notiz||'', wdh:t.wdh||'', wdhBis:t.wdhBis||'', serie:!!t.wdh, erste:k===0})));
   schulungen().forEach(s=>{ if(s.status!=='durchgefuehrt' && s.datum) E.push({d:s.datum, typ:'schulung', txt:schArt(s).name+((s.teilnehmer||[]).length?' ('+s.teilnehmer.length+' Teilnehmer)':''), kunde:s.kunde, a:'schOpen', id:s.id, ort:s.ort||''});
@@ -2485,6 +2490,7 @@ function kalEintraege(){
   const b=buha(); if(b){ (b.rechnungen||[]).filter(r=>reOffen(r)&&r.faellig).forEach(r=>E.push({d:r.faellig, typ:'rechnung', txt:r.nr+' · '+eur(r.betrag)+' – Zahlungseingang prüfen', kunde:r.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(r.kdnr))||{}).name||r.kunde}));
     (b.angebote||[]).filter(g=>/versendet|offen/i.test(g.status||'')&&g.gueltig).forEach(g=>E.push({d:g.gueltig, typ:'angebot', txt:g.nr+' · '+eur(g.betrag)+' – nachfassen', kunde:g.kunde, a:'kunde', n:(alleKunden().find(k=>String(k.kdnr)===String(g.kdnr))||{}).name||g.kunde})); }
   E.forEach(e=>{ e.rot = e.d<h && e.typ!=='termin' && e.typ!=='begehung'; if(!e.n) e.n=e.kunde; });
+  if(!alleQ){ const Q=kalQuittRoh(); for(let k=E.length-1;k>=0;k--) if(Q[kalKey(E[k])]) E.splice(k,1); }
   // Rechnungen aus der App, die schon im Journal stehen, kommen von dort – Angebote ohne Datum nicht doppelt
   return E.sort((x,y)=>(x.d+(x.z||'99')).localeCompare(y.d+(y.z||'99')));
 }
@@ -2494,7 +2500,7 @@ function kalZeile(e){
   const [ico,lab]=KAL_TYP[e.typ]||['•',''];
   return `<div class="item kzeile" data-a="${e.a}" ${e.id?`data-id="${e.id}"`:''} ${e.i!=null?`data-i="${e.i}"`:''} ${e.n?`data-n="${esc(e.n)}"`:''} style="cursor:pointer">
    <span style="font-size:22px;flex:none;width:30px;text-align:center">${ico}</span>
-   <div class="grow"><b${e.rot?' style="color:#C1272D"':''}>${esc(e.txt)}</b><br><span class="small ${e.rot?'':'muted'}" style="${e.rot?'color:#C1272D;font-weight:700':''}">${esc(lab)}${e.wdh?' · 🔁 '+esc(WDH[e.wdh]):''}${e.z?' · '+esc(e.z)+' Uhr':''}${e.kunde?' · '+esc(e.kunde):''}${e.ort?' · '+esc(e.ort):''}${e.rot?' · überfällig seit '+esc(fmtD(e.d)):''}</span></div><span class="pfeil">›</span></div>`;
+   <div class="grow"><b${e.rot?' style="color:#C1272D"':''}>${esc(e.txt)}</b><br><span class="small ${e.rot?'':'muted'}" style="${e.rot?'color:#C1272D;font-weight:700':''}">${esc(lab)}${e.wdh?' · 🔁 '+esc(WDH[e.wdh]):''}${e.z?' · '+esc(e.z)+' Uhr':''}${e.kunde?' · '+esc(e.kunde):''}${e.ort?' · '+esc(e.ort):''}${e.rot?' · überfällig seit '+esc(fmtD(e.d)):''}</span></div>${e.rot?`<button class="btn" style="width:auto;margin:0 0 0 6px;padding:6px 10px;flex:none;border-color:#1d7a34;color:#1d7a34" data-a="kalQuitt" data-k="${esc(kalKey(e))}" title="als erledigt abhaken">✓ Erledigt</button>`:'<span class="pfeil">›</span>'}</div>`;
 }
 const tagTitel = d=>{ const x=new Date(d+'T12:00:00'), h=today(); return (d===h?'Heute · ':d===addDays(h,1)?'Morgen · ':'')+WT[x.getDay()]+', '+fmtD(d); };
 function vKalender(){
@@ -2522,6 +2528,7 @@ function vKalender(){
      ${spaeter.length?`<details class="card"><summary style="cursor:pointer;font-weight:700">Später (${spaeter.length})</summary>${gruppiert(spaeter)}</details>`:''}`;
   }
   return bereichKopf('Kalender & Fristen','📅', `<button data-a="tmNeu">＋ Termin</button>`)+`<main>${chips}${inhalt}
+   ${Object.keys(kalQuittRoh()).length?`<button class="btn" style="width:100%;margin-top:6px" data-a="kalQuittZur">↩ ${Object.keys(kalQuittRoh()).length} abgehakte Einträge wieder anzeigen</button>`:''}
    <button class="btn" style="width:100%;margin-top:6px" data-a="kalIcs">📲 In Handy-/Outlook-Kalender übernehmen (.ics)</button>
    <p class="small muted" style="margin:8px 4px">Hier landet automatisch alles mit Datum: Prüffristen der Prüfobjekte, Mangel-Fristen, Aufgaben, geplante Begehungen, fällige Rechnungen und Angebote. Eigene Termine mit „＋ Termin“. Eintrag antippen öffnet ihn.</p></main>`;
 }
@@ -3113,6 +3120,8 @@ document.addEventListener('click', async e=>{
     case 'kalTyp': kalTyp=b.dataset.v; render(true); break;
     case 'kalMon': kalMonat=b.dataset.v; render(true); break;
     case 'kalTag': kalTag=b.dataset.v; render(true); setTimeout(()=>{ const c=document.querySelectorAll('main .card')[1]; if(c) c.scrollIntoView({behavior:'smooth',block:'nearest'}); },50); break;
+    case 'kalQuitt': { const k=b.dataset.k, t=k.split('|'); if(['pruefung','mangel','rechnung'].includes(t[0]) && !confirm('Nur abhaken, wenn es wirklich erledigt ist.\n\nBesser: '+(t[0]==='pruefung'?'die Prüfung beim Prüfobjekt eintragen':t[0]==='mangel'?'den Mangel in der Begehung als erledigt markieren':'den Zahlungseingang in der Buchhaltung eintragen')+'.\n\nTrotzdem abhaken?')) break; kalQuitt(k, true); render(true); toast('Abgehakt ✓ – falls versehentlich: im Kalender unten „wieder anzeigen“', 4000); break; }
+    case 'kalQuittZur': localStorage.removeItem('wb_kalQuitt'); render(true); toast('Alle abgehakten Einträge werden wieder angezeigt'); break;
     case 'kalIcs': { const h=today(), E=kalEintraege().filter(e=>e.serie ? e.erste : (e.d>=h || e.rot)); if(!E.length){ alert('Keine Einträge.'); break; } icsLaden('Fristen_WEINAND_'+h+'.ics', E.map(e=>e.rot?Object.assign({},e,{d:h, txt:'ÜBERFÄLLIG: '+e.txt}):e)); toast('Kalenderdatei gespeichert – öffnen, dann „Importieren“ bzw. „Hinzufügen“',5000); break; }
     case 'tmNeu': tmNeu(b.dataset.v||'', b.dataset.n||''); break;
     case 'tmOpen': tmOeffnen(b.dataset.id); break;
