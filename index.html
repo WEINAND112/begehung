@@ -188,7 +188,7 @@ body.dropOn::after{content:"Plan hier loslassen";position:fixed;inset:10px;borde
 <input type="file" id="planIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="kplanIn" accept="image/*,application/pdf" multiple hidden><input type="file" id="planCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoCam" accept="image/*" capture="environment" hidden><input type="file" id="lgFotoIn" accept="image/*" hidden>
 <script>
 "use strict";
-const APPVER = '3.5';
+const APPVER = '3.6';
 /* ================= Inhalte ================= */
 const FIRMA = 'WEINAND-Brandschutzschulungen';
 const DURCH = 'Guido Weinand, Brandschutzbeauftragter (IHK)';
@@ -1852,13 +1852,19 @@ async function importKundendaten(o, leise){
     let tmN=0; if(Array.isArray(o.termine)){ const a=tmRoh(); o.termine.forEach(x=>{ if(!x||!x.id) return; const i=a.findIndex(z=>z.id===x.id); if(i<0){ a.push(Object.assign({}, x, {geaendert:nowIso()})); tmN++; } else if(!a[i].geloescht){ const v=JSON.stringify([a[i].zeit,a[i].kunde,a[i].ort,a[i].notiz]); Object.assign(a[i], x); if(v!==JSON.stringify([x.zeit,x.kunde,x.ort,x.notiz])){ a[i].geaendert=nowIso(); tmN++; } } }); setTermine(a); }
     render(true);
     const txt='Aus den Kundenakten übernommen:\n• Pläne: '+pN+' neu'+(pU?', '+pU+' aktualisiert':'')+'\n• Feuerlöscher: '+lN+' neu'+(lU?', '+lU+' aktualisiert':'')+(Array.isArray(o.kunden)?'\n• Kundenliste: '+o.kunden.length+' Kunden':'')+(o.buha?'\n• Buchhaltung: '+(o.buha.rechnungen||[]).length+' Rechnungen, '+(o.buha.angebote||[]).length+' Angebote, '+(o.buha.lv||[]).length+' Leistungen (Stand '+o.buha.stand+')':'')+(Array.isArray(o.termine)&&o.termine.length?'\n• Termine: '+o.termine.length+' aus Termine_WBS.xlsx ('+tmN+' neu/geändert) → Kalender':'')+(Array.isArray(o.aufgaben)?'\n• To-do-Listen: '+o.aufgaben.filter(x=>!/erledigt|entf(a|ä)llt/i.test(x.status||'')).length+' offene Punkte ('+tdN+' neu/geändert) → WBS-Aufgaben':'')+(weg.length?'\n\nNicht mehr in der Feuerlöscherliste der Kundenakte (bitte prüfen):\n'+weg.join('\n'):'');
-    if(leise){ if(pN||pU||lN||lU) toast('Kundenakten übernommen: '+pN+' Pläne, '+lN+' Löscher neu',4000); } else alert(txt);
+    if(leise){ if(pN||pU||lN||lU||tmN||tdN) toast('Kundenakten übernommen: '+[pN+pU?(pN+pU)+' Pläne':'', lN+lU?(lN+lU)+' Löscher':'', tmN?tmN+' Termine':'', tdN?tdN+' Aufgaben':''].filter(Boolean).join(', '),4000); } else alert(txt);
     if(o.erstellt) localStorage.setItem('wb_daten_stand', o.erstellt);
   } finally { kdBusy=false; }
 }
 let kdBereit=false;
 function autoKundendaten(){ const o=window.WB_DATEN; if(!kdBereit || !o || !o.erstellt) return; if(localStorage.getItem('wb_daten_stand')===o.erstellt) return; importKundendaten(o, true).catch(e=>console.error(e)); }
-if(location.protocol==='file:'){ const s=document.createElement('script'); s.src='kundendaten.js'; s.onload=autoKundendaten; s.onerror=()=>{}; document.head.appendChild(s); }
+/* Laptop: kundendaten.js beim Start UND jedes Mal, wenn das App-Fenster wieder nach vorne kommt, frisch lesen –
+   so kommen neue Termine, Fristen, Löscher auch an, wenn die App die ganze Zeit offen war */
+function kdJsLaden(){ if(location.protocol!=='file:') return; const alt=document.getElementById('kdJs'); if(alt) alt.remove(); const s=document.createElement('script'); s.id='kdJs'; s.src='kundendaten.js?t='+Date.now(); s.onload=autoKundendaten; s.onerror=()=>{}; document.head.appendChild(s); }
+kdJsLaden();
+let kdJsZuletzt=Date.now();
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && Date.now()-kdJsZuletzt>5000){ kdJsZuletzt=Date.now(); kdJsLaden(); } });
+window.addEventListener('focus', ()=>{ if(Date.now()-kdJsZuletzt>5000){ kdJsZuletzt=Date.now(); kdJsLaden(); } });
 function loescherAusObjekten(name, B){
   const O=objekte.filter(o=>kKey(o.kunde)===kKey(name)&&o.art==='loescher').sort((a,b)=>String(a.nr).localeCompare(String(b.nr),'de',{numeric:true}));
   if(!O.length) return;
